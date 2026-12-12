@@ -1,0 +1,2 @@
+# TRS-PREMIUM-ANDROID
+TRS PREMIUM AI BOT Android Floating Scanner
