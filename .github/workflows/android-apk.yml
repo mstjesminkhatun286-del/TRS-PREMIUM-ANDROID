@@ -34,22 +34,39 @@ jobs:
           mkdir -p work
           unzip -o "TRS_Premium_Overlay_Android_CloudBuild(3).zip" -d work
 
-      - name: Apply complete Java 17 app configuration
+      - name: Apply complete app configuration
         run: |
           mkdir -p work/TRS_Premium_Overlay_Android/app
           cp app/build.gradle work/TRS_Premium_Overlay_Android/app/build.gradle
 
-      - name: Apply corrected MainActivity source
+      - name: Apply Android Manifest
+        run: |
+          mkdir -p work/TRS_Premium_Overlay_Android/app/src/main
+          cp app/src/main/AndroidManifest.xml work/TRS_Premium_Overlay_Android/app/src/main/AndroidManifest.xml
+
+      - name: Apply MainActivity source
         run: |
           mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay
           cp app/src/main/java/com/trsshanto/overlay/MainActivity.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
+
+      - name: Apply ScannerService source
+        run: |
+          mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay
+          cp src/main/java/com/trsshanto/overlay/ScannerService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScannerService.kt
 
       - name: Verify replacement files
         run: |
           echo "===== APP BUILD.GRADLE ====="
           cat work/TRS_Premium_Overlay_Android/app/build.gradle
+
+          echo "===== ANDROID MANIFEST ====="
+          cat work/TRS_Premium_Overlay_Android/app/src/main/AndroidManifest.xml
+
           echo "===== MAIN ACTIVITY ====="
           cat work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
+
+          echo "===== SCANNER SERVICE ====="
+          cat work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScannerService.kt
 
       - name: Align Java compilation to JVM 17
         run: |
