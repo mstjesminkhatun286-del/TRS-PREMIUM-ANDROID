@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -31,6 +31,11 @@ jobs:
       - name: Extract Android project
         run: |
           unzip -q "TRS_Premium_Overlay_Android_CloudBuild(3).zip" -d work
+
+      - name: Fix Java and Kotlin target compatibility
+        run: |
+          sed -i 's/VERSION_1_8/VERSION_17/g' work/TRS_Premium_Overlay_Android/app/build.gradle
+          echo "Updated Java target to 17"
 
       - name: Build APK
         run: |
