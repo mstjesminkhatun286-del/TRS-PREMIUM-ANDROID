@@ -32,14 +32,22 @@ jobs:
         run: |
           unzip -q "TRS_Premium_Overlay_Android_CloudBuild(3).zip" -d work
 
-      - name: Fix Java and Kotlin target compatibility
+      - name: Align Java and Kotlin JVM targets
         run: |
-          sed -i 's/VERSION_1_8/VERSION_17/g' work/TRS_Premium_Overlay_Android/app/build.gradle
-          echo "Updated Java target to 17"
+          cat > /tmp/align-jvm.gradle <<'EOF'
+          allprojects {
+            afterEvaluate {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                sourceCompatibility = '17'
+                targetCompatibility = '17'
+              }
+            }
+          }
+          EOF
 
       - name: Build APK
         run: |
-          gradle -p work/TRS_Premium_Overlay_Android :app:assembleDebug
+          gradle --init-script /tmp/align-jvm.gradle -p work/TRS_Premium_Overlay_Android :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
