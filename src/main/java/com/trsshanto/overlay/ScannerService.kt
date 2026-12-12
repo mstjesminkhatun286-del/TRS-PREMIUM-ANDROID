@@ -5,11 +5,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,54 +25,64 @@ import android.widget.TextView
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlin.concurrent.thread
 
 class ScannerService : Service() {
 
-    private val channelId = "trs_scanner_channel"
-    private val notificationId = 7101
+    companion object {
+        private const val CHANNEL_ID = "trs_scanner_channel"
+        private const val NOTIFICATION_ID = 7101
+
+        private const val BASE_URL =
+            "https://trs-premium-ai-bot.onrender.com"
+
+        private const val TIMEFRAME = "5m"
+        private const val SCAN_LIMIT = 6
+        private const val REFRESH_INTERVAL = 70000L
+    }
 
     private lateinit var windowManager: WindowManager
-    private var floatingView: View? = null
-    private var signalText: TextView? = null
-    private var pairText: TextView? = null
-    private var confidenceText: TextView? = null
-    private var statusText: TextView? = null
-
     private val handler = Handler(Looper.getMainLooper())
 
-    @Volatile
-    private var scanning = false
+    private var floatingView: LinearLayout? = null
+    private var signalText: TextView? = null
+    private var pairText: TextView? = null
+    private var detailText: TextView? = null
+    private var statusText: TextView? = null
 
     @Volatile
-    private var requestRunning = false
+    private var running = false
 
-    private var lastUpdate = "Waiting for market data"
-
-    private val prefs by lazy {
-        getSharedPreferences("trs_settings", MODE_PRIVATE)
-    }
+    private var isRequestRunning = false
 
     private val scanRunnable = object : Runnable {
         override fun run() {
-            if (!scanning) return
+            if (!running) return
 
-            if (!requestRunning) {
-                fetchScannerData()
-            }
+            scanMarket()
 
-            handler.postDelayed(this, 70000L)
+            handler.postDelayed(this, REFRESH_INTERVAL)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
 
-        windowManager =
-            getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         createNotificationChannel()
+        startForeground(NOTIFICATION_ID, createNotification())
+
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
+
         createFloatingWindow()
+
+        running = true
+        handler.post(scanRunnable)
     }
 
     override fun onStartCommand(
@@ -79,42 +90,18 @@ class ScannerService : Service() {
         flags: Int,
         startId: Int
     ): Int {
-
-        try {
-            startForeground(
-                notificationId,
-                createNotification()
-            )
-        } catch (e: Exception) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        if (!Settings.canDrawOverlays(this)) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        if (!scanning) {
-            scanning = true
-            updateStatus("Connecting to REAL MARKET...")
-            fetchScannerData()
-            handler.postDelayed(scanRunnable, 70000L)
-        }
-
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                channelId,
-                "TRS Premium Market Scanner",
+                CHANNEL_ID,
+                "TRS Floating Scanner",
                 NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "REAL MARKET scanner status"
-                setShowBadge(false)
-            }
+            )
+
+            channel.description = "TRS REAL MARKET scanner status"
 
             val manager =
                 getSystemService(NotificationManager::class.java)
@@ -125,17 +112,17 @@ class ScannerService : Service() {
 
     private fun createNotification(): Notification {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, channelId)
-                .setContentTitle("TRS PREMIUM AI BOT")
-                .setContentText("REAL MARKET scanner is running")
+            Notification.Builder(this, CHANNEL_ID)
+                .setContentTitle("TRS SHANTO BOT")
+                .setContentText("REAL MARKET Scanner চলছে")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
                 .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setContentTitle("TRS PREMIUM AI BOT")
-                .setContentText("REAL MARKET scanner is running")
+                .setContentTitle("TRS SHANTO BOT")
+                .setContentText("REAL MARKET Scanner চলছে")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
                 .build()
@@ -143,204 +130,239 @@ class ScannerService : Service() {
     }
 
     private fun createFloatingWindow() {
-        if (floatingView != null) return
-        if (!Settings.canDrawOverlays(this)) return
+        val density = resources.displayMetrics.density
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(18, 14, 18, 14)
-            setBackgroundColor(Color.rgb(7, 20, 38))
-            elevation = 12f
+        fun dp(value: Int): Int =
+            (value * density).toInt()
+
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        container.setPadding(
+            dp(12), dp(10), dp(12), dp(10)
+        )
+        container.background = roundedBackground(
+            Color.rgb(13, 20, 38),
+            dp(14)
+        )
+
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+
+        val title = makeText(
+            "TRS PREMIUM AI",
+            15,
+            Color.WHITE
+        )
+        title.typeface = Typeface.DEFAULT_BOLD
+
+        val close = makeText("  ✕  ", 18, Color.RED)
+        close.gravity = Gravity.CENTER
+
+        header.addView(
+            title,
+            LinearLayout.LayoutParams(0, dp(32), 1f)
+        )
+
+        header.addView(
+            close,
+            LinearLayout.LayoutParams(
+                dp(42), dp(32)
+            )
+        )
+
+        close.setOnClickListener {
+            stopSelf()
         }
 
-        val title = TextView(this).apply {
-            text = "♛ TRS PREMIUM AI"
-            textSize = 15f
-            setTextColor(Color.rgb(255, 211, 106))
-            typeface = Typeface.DEFAULT_BOLD
-        }
+        container.addView(header)
 
-        pairText = TextView(this).apply {
-            text = "REAL MARKET • SCANNER"
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 8, 0, 4)
-        }
+        val market = makeText(
+            "REAL MARKET • AUTO SCANNER",
+            10,
+            Color.LTGRAY
+        )
+        container.addView(market)
 
-        signalText = TextView(this).apply {
-            text = "WAIT"
-            textSize = 25f
-            setTextColor(Color.YELLOW)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 5, 0, 5)
-        }
+        pairText = makeText(
+            "Scanning market...",
+            14,
+            Color.WHITE
+        )
+        pairText?.typeface = Typeface.DEFAULT_BOLD
+        container.addView(pairText)
 
-        confidenceText = TextView(this).apply {
-            text = "Confidence: --"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-        }
+        signalText = makeText(
+            "WAIT",
+            30,
+            Color.YELLOW
+        )
+        signalText?.typeface = Typeface.DEFAULT_BOLD
+        signalText?.gravity = Gravity.CENTER
+        container.addView(signalText)
 
-        statusText = TextView(this).apply {
-            text = "Starting scanner..."
-            textSize = 11f
-            setTextColor(Color.rgb(184, 199, 217))
-            setPadding(0, 5, 0, 0)
-        }
+        detailText = makeText(
+            "Waiting for market data",
+            11,
+            Color.LTGRAY
+        )
+        container.addView(detailText)
 
-        val close = TextView(this).apply {
-            text = "CLOSE"
-            textSize = 11f
-            setTextColor(Color.rgb(255, 130, 130))
-            gravity = Gravity.END
-            setPadding(0, 8, 0, 0)
-            setOnClickListener {
-                stopSelf()
-            }
-        }
+        statusText = makeText(
+            "Connecting...",
+            10,
+            Color.CYAN
+        )
+        container.addView(statusText)
 
-        root.addView(title)
-        root.addView(pairText)
-        root.addView(signalText)
-        root.addView(confidenceText)
-        root.addView(statusText)
-        root.addView(close)
+        val footer = makeText(
+            "NO AUTO TRADE • DRAG TO MOVE",
+            9,
+            Color.GRAY
+        )
+        footer.gravity = Gravity.CENTER
+        container.addView(footer)
 
-        val windowType =
+        val params = WindowManager.LayoutParams(
+            dp(285),
+            WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_PHONE
-            }
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            windowType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            },
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = 20
-            y = 180
+        )
+
+        params.gravity = Gravity.TOP or Gravity.END
+        params.x = dp(12)
+        params.y = dp(150)
+
+        var initialX = 0
+        var initialY = 0
+        var initialTouchX = 0f
+        var initialTouchY = 0f
+
+        header.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = params.x
+                    initialY = params.y
+                    initialTouchX = event.rawX
+                    initialTouchY = event.rawY
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    params.x = initialX +
+                        (initialTouchX - event.rawX).toInt()
+
+                    params.y = initialY +
+                        (event.rawY - initialTouchY).toInt()
+
+                    windowManager.updateViewLayout(
+                        container,
+                        params
+                    )
+                    true
+                }
+
+                else -> false
+            }
         }
 
-        root.setOnTouchListener(object : View.OnTouchListener {
-            private var initialX = 0
-            private var initialY = 0
-            private var touchX = 0f
-            private var touchY = 0f
-
-            override fun onTouch(
-                view: View,
-                event: MotionEvent
-            ): Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        initialX = params.x
-                        initialY = params.y
-                        touchX = event.rawX
-                        touchY = event.rawY
-                        return true
-                    }
-
-                    MotionEvent.ACTION_MOVE -> {
-                        params.x =
-                            initialX + (event.rawX - touchX).toInt()
-                        params.y =
-                            initialY + (event.rawY - touchY).toInt()
-
-                        try {
-                            windowManager.updateViewLayout(root, params)
-                        } catch (_: Exception) {
-                        }
-                        return true
-                    }
-                }
-                return false
-            }
-        })
+        floatingView = container
 
         try {
-            windowManager.addView(root, params)
-            floatingView = root
+            windowManager.addView(container, params)
         } catch (e: Exception) {
-            updateStatus("Overlay display failed")
+            floatingView = null
+            stopSelf()
         }
     }
 
-    private fun fetchScannerData() {
-        if (requestRunning) return
-
-        val baseUrl = prefs.getString(
-            "base_url",
-            "https://trs-premium-ai-bot.onrender.com"
-        )?.trim()?.trimEnd('/') ?: ""
-
-        val timeframe = prefs.getString(
-            "interval",
-            "5m"
-        ) ?: "5m"
-
-        if (!baseUrl.startsWith("https://")) {
-            updateWait("Invalid HTTPS backend URL")
-            return
+    private fun makeText(
+        value: String,
+        size: Int,
+        color: Int
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            setPadding(0, 5, 0, 5)
         }
+    }
 
-        requestRunning = true
-        updateStatus("Scanning REAL MARKET...")
+    private fun roundedBackground(
+        color: Int,
+        radius: Int
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+            setStroke(
+                2,
+                Color.rgb(35, 105, 170)
+            )
+        }
+    }
+
+    private fun scanMarket() {
+        if (isRequestRunning || !running) return
+
+        isRequestRunning = true
 
         thread {
-            var resultSignal = "WAIT"
-            var resultPair = "--"
-            var resultConfidence = 0
-            var resultMessage = "No validated signal"
-
             var connection: HttpURLConnection? = null
 
             try {
+                val encodedTimeframe =
+                    URLEncoder.encode(TIMEFRAME, "UTF-8")
+
                 val endpoint =
-                    "$baseUrl/api/scanner?marketMode=REAL" +
-                    "&timeframe=$timeframe&limit=6"
+                    "$BASE_URL/api/scanner" +
+                    "?marketMode=REAL" +
+                    "&timeframe=$encodedTimeframe" +
+                    "&limit=$SCAN_LIMIT"
 
                 connection =
                     URL(endpoint).openConnection() as HttpURLConnection
 
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 20000
-                connection.readTimeout = 90000
+                connection.readTimeout = 30000
                 connection.setRequestProperty(
                     "Accept",
                     "application/json"
                 )
 
-                val code = connection.responseCode
+                val responseCode = connection.responseCode
 
-                val stream =
-                    if (code in 200..299) {
-                        connection.inputStream
-                    } else {
-                        connection.errorStream
+                if (responseCode != 200) {
+                    throw Exception("API HTTP $responseCode")
+                }
+
+                val response =
+                    connection.inputStream.bufferedReader().use {
+                        it.readText()
                     }
-
-                val response = stream.bufferedReader().use {
-                    it.readText()
-                }
-
-                if (code !in 200..299) {
-                    throw Exception("Backend HTTP $code")
-                }
 
                 val json = JSONObject(response)
                 val results = json.optJSONArray("results")
 
                 if (results == null || results.length() == 0) {
-                    throw Exception("No scanner results received")
+                    throw Exception("No scanner results")
                 }
 
-                var bestScore = -1
+                var bestPair = ""
+                var bestSignal = "WAIT"
+                var bestConfidence = -1.0
+                var bestPrice = ""
+                var bestUpVotes = 0
+                var bestDownVotes = 0
 
                 for (i in 0 until results.length()) {
                     val item = results.optJSONObject(i) ?: continue
@@ -350,106 +372,97 @@ class ScannerService : Service() {
                         "WAIT"
                     ).uppercase()
 
-                    val confidence = item.optInt(
-                        "confidence",
-                        0
-                    )
-
-                    val upVotes = item.optInt("upVotes", 0)
-                    val downVotes = item.optInt("downVotes", 0)
+                    val confidence =
+                        item.optDouble("confidence", 0.0)
 
                     if (
                         (signal == "UP" || signal == "DOWN") &&
-                        confidence >= 60 &&
-                        kotlin.math.abs(upVotes - downVotes) >= 2
+                        confidence > bestConfidence
                     ) {
-                        val score =
-                            confidence * 10 +
-                            kotlin.math.abs(upVotes - downVotes)
-
-                        if (score > bestScore) {
-                            bestScore = score
-                            resultSignal = signal
-                            resultPair = item.optString("pair", "--")
-                            resultConfidence = confidence
-                            resultMessage = "Validated technical setup"
-                        }
+                        bestPair = item.optString("pair", "")
+                        bestSignal = signal
+                        bestConfidence = confidence
+                        bestPrice = item.optString("price", "")
+                        bestUpVotes = item.optInt("upVotes", 0)
+                        bestDownVotes = item.optInt("downVotes", 0)
                     }
                 }
 
-                if (resultSignal == "WAIT") {
-                    resultMessage =
-                        "No sufficiently strong setup. WAIT."
+                runOnUiThread {
+                    if (bestSignal == "UP" ||
+                        bestSignal == "DOWN"
+                    ) {
+                        showSignal(
+                            bestPair,
+                            bestSignal,
+                            bestConfidence,
+                            bestPrice,
+                            bestUpVotes,
+                            bestDownVotes
+                        )
+                    } else {
+                        showWait("No validated signal")
+                    }
                 }
 
             } catch (e: Exception) {
-                resultSignal = "WAIT"
-                resultPair = "--"
-                resultConfidence = 0
-                resultMessage =
-                    e.message ?: "Market data unavailable"
+                runOnUiThread {
+                    showWait(
+                        "Data unavailable: ${e.message ?: "Connection error"}"
+                    )
+                }
             } finally {
                 connection?.disconnect()
-
-                handler.post {
-                    requestRunning = false
-
-                    if (scanning) {
-                        showSignal(
-                            resultSignal,
-                            resultPair,
-                            resultConfidence,
-                            resultMessage
-                        )
-                    }
-                }
+                isRequestRunning = false
             }
         }
     }
 
     private fun showSignal(
-        signal: String,
         pair: String,
-        confidence: Int,
-        message: String
+        signal: String,
+        confidence: Double,
+        price: String,
+        upVotes: Int,
+        downVotes: Int
     ) {
-        signalText?.apply {
-            text = signal
-
-            setTextColor(
-                when (signal) {
-                    "UP" -> Color.rgb(45, 220, 130)
-                    "DOWN" -> Color.rgb(255, 90, 90)
-                    else -> Color.YELLOW
-                }
-            )
-        }
-
         pairText?.text =
-            if (pair == "--") {
-                "REAL MARKET • $message"
+            "$pair  •  $TIMEFRAME"
+
+        signalText?.text = signal
+
+        signalText?.setTextColor(
+            if (signal == "UP") {
+                Color.rgb(0, 255, 130)
             } else {
-                "$pair • REAL MARKET"
+                Color.rgb(255, 75, 75)
             }
+        )
 
-        confidenceText?.text =
-            "Confidence: ${confidence}%"
+        val confidenceText =
+            String.format("%.1f%%", confidence)
 
-        statusText?.text = message
+        detailText?.text =
+            "Confidence: $confidenceText\n" +
+            "Price: $price\n" +
+            "UP votes: $upVotes | DOWN votes: $downVotes"
+
+        statusText?.text =
+            "REAL MARKET • Latest scanner result"
     }
 
-    private fun updateWait(message: String) {
-        showSignal("WAIT", "--", 0, message)
-    }
+    private fun showWait(message: String) {
+        pairText?.text = "REAL MARKET • $TIMEFRAME"
 
-    private fun updateStatus(message: String) {
-        handler.post {
-            statusText?.text = message
-        }
+        signalText?.text = "WAIT"
+        signalText?.setTextColor(Color.YELLOW)
+
+        detailText?.text = message
+        statusText?.text = "No confirmed direction"
     }
 
     override fun onDestroy() {
-        scanning = false
+        running = false
         handler.removeCallbacksAndMessages(null)
 
         try {
@@ -460,6 +473,7 @@ class ScannerService : Service() {
         }
 
         floatingView = null
+
         super.onDestroy()
     }
 
@@ -467,3 +481,4 @@ class ScannerService : Service() {
         return null
     }
 }
+
