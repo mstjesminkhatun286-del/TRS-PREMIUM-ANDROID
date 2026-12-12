@@ -39,12 +39,17 @@ jobs:
           mkdir -p work/TRS_Premium_Overlay_Android/app
           cp app/build.gradle work/TRS_Premium_Overlay_Android/app/build.gradle
 
-      - name: Show Android Gradle configuration
+      - name: Apply corrected MainActivity source
+        run: |
+          mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay
+          cp app/src/main/java/com/trsshanto/overlay/MainActivity.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
+
+      - name: Verify replacement files
         run: |
           echo "===== APP BUILD.GRADLE ====="
           cat work/TRS_Premium_Overlay_Android/app/build.gradle
-          echo "===== ROOT BUILD.GRADLE ====="
-          cat work/TRS_Premium_Overlay_Android/build.gradle
+          echo "===== MAIN ACTIVITY ====="
+          cat work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
 
       - name: Align Java compilation to JVM 17
         run: |
