@@ -1,5 +1,4 @@
 
-
 package com.trsshanto.overlay
 
 import android.app.Notification
@@ -512,3 +511,4 @@ class ScannerService : Service() {
         return null
     }
 }
+
