@@ -1,0 +1,43 @@
+
+name: Build TRS Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Extract Android project
+        run: |
+          unzip -q "TRS_Premium_Overlay_Android_CloudBuild(3).zip" -d work
+
+      - name: Build APK
+        run: |
+          gradle -p work/TRS_Premium_Overlay_Android :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TRS-PREMIUM-ANDROID-APK
+          path: work/TRS_Premium_Overlay_Android/app/build/outputs/apk/debug/*.apk
