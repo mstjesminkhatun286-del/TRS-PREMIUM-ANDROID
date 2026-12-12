@@ -19,12 +19,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
@@ -34,58 +34,39 @@ jobs:
           mkdir -p work
           unzip -o "TRS_Premium_Overlay_Android_CloudBuild(3).zip" -d work
 
-      - name: Apply app configuration
+      - name: Copy app configuration
         run: |
           mkdir -p work/TRS_Premium_Overlay_Android/app
           cp app/build.gradle work/TRS_Premium_Overlay_Android/app/build.gradle
 
-      - name: Apply Android Manifest
+      - name: Copy Android Manifest
         run: |
           mkdir -p work/TRS_Premium_Overlay_Android/app/src/main
           cp app/src/main/AndroidManifest.xml work/TRS_Premium_Overlay_Android/app/src/main/AndroidManifest.xml
 
-      - name: Apply MainActivity
+      - name: Copy Kotlin source files
         run: |
           mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay
-          cp app/src/main/java/com/trsshanto/overlay/MainActivity.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
+          cp src/main/java/com/trsshanto/overlay/MainActivity.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
+          cp src/main/java/com/trsshanto/overlay/ScannerService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
 
-      - name: Apply ScannerService
+      - name: Install app icon without ZIP
         run: |
-          mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay
-          cp src/main/java/com/trsshanto/overlay/ScannerService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScannerService.kt
+          mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi
+          cp ic_launcher_round.png work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+          cp ic_launcher_round.png work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
 
-      - name: Install TRS SHANTO BOT logo
+      - name: Verify required files
         run: |
-          mkdir -p work/logo
-          unzip -o TRS_SHANTO_BOT_Android_Icons.zip -d work/logo
-          mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/res
-          cp -R work/logo/res/. work/TRS_Premium_Overlay_Android/app/src/main/res/
-
-      - name: Verify icon and source files
-        run: |
-          test -f work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-          test -f work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          test -f work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           test -f work/TRS_Premium_Overlay_Android/app/src/main/AndroidManifest.xml
+          test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
           test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScannerService.kt
-          echo "Logo and source files verified."
-
-      - name: Align Java compilation to JVM 17
-        run: |
-          cat > /tmp/align-jvm.gradle <<'EOF'
-          allprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
-              }
-          }
-          EOF
+          test -f work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+          echo "Required files verified."
 
       - name: Build APK
         run: |
-          gradle --init-script /tmp/align-jvm.gradle \
-            -p work/TRS_Premium_Overlay_Android \
-            :app:assembleDebug
+          gradle -p work/TRS_Premium_Overlay_Android :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
