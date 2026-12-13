@@ -419,12 +419,15 @@ class ScannerService : Service() {
             var connection: HttpURLConnection? = null
 
             try {
-                val encodedTimeframe =
-                    URLEncoder.encode(TIMEFRAME, "UTF-8")
+                val prefs = getSharedPreferences("trs_settings", MODE_PRIVATE)
+                val backend = (prefs.getString("backend_url", BASE_URL) ?: BASE_URL).trim().trimEnd('/')
+                val timeframe = prefs.getString("timeframe", TIMEFRAME) ?: TIMEFRAME
+                val mode = prefs.getString("market_mode", "REAL") ?: "REAL"
+                val encodedTimeframe = URLEncoder.encode(timeframe, "UTF-8")
 
                 val endpoint =
-                    "$BASE_URL/api/scanner" +
-                    "?marketMode=REAL" +
+                    "$backend/api/scanner" +
+                    "?marketMode=$mode" +
                     "&timeframe=$encodedTimeframe" +
                     "&limit=$SCAN_LIMIT"
 
@@ -559,7 +562,9 @@ class ScannerService : Service() {
         upVotes: Int,
         downVotes: Int
     ) {
-        pairText?.text = "$pair • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
+        val selectedMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL") ?: "REAL"
+        val modeLabel = if (selectedMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
+        pairText?.text = "$modeLabel • $pair • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = signal
@@ -583,11 +588,13 @@ class ScannerService : Service() {
             "UP votes: $upVotes | DOWN votes: $downVotes"
 
         statusText?.text =
-            "REAL MARKET • Scanner result"
+            "$modeLabel • Scanner result"
     }
 
     private fun showWait(message: String) {
-        pairText?.text = "REAL MARKET • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
+        val selectedMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL") ?: "REAL"
+        val modeLabel = if (selectedMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
+        pairText?.text = "$modeLabel • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = "WAIT"
@@ -601,7 +608,7 @@ class ScannerService : Service() {
         }
 
         detailText?.text = message
-        statusText?.text = "No confirmed direction"
+        statusText?.text = "$modeLabel • No confirmed direction"
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
