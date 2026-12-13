@@ -56,7 +56,12 @@ class MainActivity : Activity() {
         }
         marketModeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, listOf("REAL MARKET", "QUOTEX OTC"))
-            setSelection(0)
+            val savedMode = getSharedPreferences("trs_settings", MODE_PRIVATE)
+                .getString("market_mode", "OTC") ?: "OTC"
+            setSelection(if (savedMode == "OTC") 1 else 0)
+            getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
+                .putString("market_mode", savedMode)
+                .apply()
         }
 
         val page = LinearLayout(this).apply {
@@ -91,13 +96,15 @@ class MainActivity : Activity() {
         liveCard.addView(makeText("Quotex REAL MARKET অথবা OTC—তুমি যে চার্ট খুলবে, স্ক্রিন ক্যাপচার করে সেটিই বিশ্লেষণ করবে।", 13f, white, false, Gravity.CENTER).apply {
             setPadding(0, dp(10), 0, dp(12))
         }, matchWrap())
+        liveCard.addView(makeLabel("QUOTEX MARKET MODE"))
+        liveCard.addView(marketModeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(8) })
         liveCard.addView(makeLabel("CHART ANALYSIS TIMEFRAME"))
         liveCard.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(10) })
         liveCard.addView(makeActionButton("▶  START LIVE CHART ANALYZER", intArrayOf(Color.rgb(0, 175, 125), Color.rgb(0, 100, 88))) {
             getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
                 .putString("backend_url", defaultBackend)
                 .putString("timeframe", timeframeSpinner.selectedItem?.toString() ?: "1m")
-                .putString("market_mode", "REAL")
+                .putString("market_mode", if (marketModeSpinner.selectedItemPosition == 1) "OTC" else "REAL")
                 .putString("signal_mode", "LIVE")
                 .apply()
             if (!Settings.canDrawOverlays(this)) checkOverlayPermission() else requestScreenCapture()
