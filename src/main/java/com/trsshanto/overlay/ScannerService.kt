@@ -491,6 +491,11 @@ class ScannerService : Service() {
         statusText?.text = "No confirmed direction"
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         running = false
         mainHandler.removeCallbacksAndMessages(null)
