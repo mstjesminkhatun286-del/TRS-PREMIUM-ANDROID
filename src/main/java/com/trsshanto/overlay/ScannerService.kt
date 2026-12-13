@@ -556,7 +556,7 @@ class ScannerService : Service() {
                             for (i in 0 until pairs.length()) {
                                 val item = pairs.optJSONObject(i) ?: continue
                                 val id = item.optString("id", "")
-                                val normalized = id.replace("OTC", "").replace("/", "").replace("-", "").replace("_", "").uppercase()
+                                val normalized = id.uppercase().replace("OTC", "").replace("/", "").replace("-", "").replace("_", "")
                                 if (normalized == target && item.optBoolean("open", true)) {
                                     match = id
                                     break
