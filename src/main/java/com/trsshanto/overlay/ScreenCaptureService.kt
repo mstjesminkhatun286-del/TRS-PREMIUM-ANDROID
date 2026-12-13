@@ -174,7 +174,8 @@ class ScreenCaptureService : Service() {
                             } finally {
                                 try { headerCrop?.recycle() } catch (_: Exception) { }
                             }
-                            val marketIdentity = MarketScreenRecognizer.parse(recognizerText)
+                            val preferredMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL") ?: "REAL"
+                            val marketIdentity = MarketScreenRecognizer.parse(recognizerText, preferredMode)
                             result.put("marketIdentity", marketIdentity)
                             result.put("ocrText", recognizerText.take(1200))
                             analysisBitmap.recycle()
