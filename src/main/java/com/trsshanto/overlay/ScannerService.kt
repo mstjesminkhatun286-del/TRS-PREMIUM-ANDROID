@@ -56,8 +56,6 @@ class ScannerService : Service() {
     private var pairText: TextView? = null
     private var candleCountdownText: TextView? = null
     private var tradeDurationText: TextView? = null
-    private var detailText: TextView? = null
-    private var statusText: TextView? = null
     @Volatile private var latestVisualSummary = "Chart vision waiting for Quotex screen"
     private var visionReceiverRegistered = false
 
@@ -73,8 +71,6 @@ class ScannerService : Service() {
                 val bias = vision.optString("visualBias", "WAIT")
                 val quality = vision.optString("quality", "LOW")
                 latestVisualSummary = "SCREEN CHART: $bias | candles $count | UP $up / DOWN $down | $quality"
-                detailText?.text = latestVisualSummary + "\n" + (detailText?.text?.toString() ?: "")
-                statusText?.text = if (quality == "USABLE") "QUOTEX VISUAL CANDLE READER • ACTIVE" else "QUOTEX CHART VISION • LOW VISIBILITY"
             } catch (_: Exception) {
                 latestVisualSummary = "Chart vision: unable to read this frame"
             }
@@ -261,7 +257,7 @@ class ScannerService : Service() {
 
         container.addView(
             makeText(
-                "✦  REAL MARKET  •  LIVE SCANNER  ✦",
+                "✦  LIVE CHART ANALYZER  ✦",
                 10,
                 Color.rgb(111, 232, 255)
             ).apply {
@@ -339,38 +335,6 @@ class ScannerService : Service() {
         }
 
         container.addView(signalText)
-
-        detailText = makeText(
-            "Waiting for market data",
-            11,
-            Color.rgb(221, 235, 255)
-        ).apply {
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-        }
-
-        container.addView(detailText)
-
-        statusText = makeText(
-            "● CONNECTING...",
-            10,
-            Color.rgb(89, 226, 255)
-        ).apply {
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, dp(5), 0, dp(2))
-        }
-
-        container.addView(statusText)
-
-        val footer = makeText(
-            "◆  NO AUTO TRADE  •  DRAG TO MOVE  ◆",
-            9,
-            Color.rgb(162, 177, 215)
-        ).apply {
-            gravity = Gravity.CENTER
-        }
-
-        container.addView(footer)
 
         val params = WindowManager.LayoutParams(
             dp(285),
@@ -713,13 +677,6 @@ class ScannerService : Service() {
         val confidenceText =
             String.format("%.1f%%", confidence)
 
-        detailText?.text =
-            "SCREEN CHART: $latestVisualSummary\nConfidence: $confidenceText\n" +
-            "Price: $price\n" +
-            "UP votes: $upVotes | DOWN votes: $downVotes"
-
-        statusText?.text =
-            "$modeLabel • Scanner result"
     }
 
     private fun showWait(message: String) {
@@ -738,8 +695,6 @@ class ScannerService : Service() {
             setStroke((resources.displayMetrics.density * 2).toInt(), Color.rgb(255, 211, 87))
         }
 
-        detailText?.text = "$latestVisualSummary\n$message"
-        statusText?.text = "$modeLabel • No confirmed direction"
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
