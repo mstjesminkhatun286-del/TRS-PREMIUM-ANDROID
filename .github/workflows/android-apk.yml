@@ -1,4 +1,3 @@
-
 name: Build TRS SHANTO BOT Android APK
 
 on:
@@ -13,7 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,6 +47,7 @@ jobs:
           mkdir -p work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay
           cp src/main/java/com/trsshanto/overlay/MainActivity.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
           cp src/main/java/com/trsshanto/overlay/ScannerService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
+          cp src/main/java/com/trsshanto/overlay/ScreenCaptureService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
 
       - name: Install app icon without ZIP
         run: |
@@ -61,6 +60,7 @@ jobs:
           test -f work/TRS_Premium_Overlay_Android/app/src/main/AndroidManifest.xml
           test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
           test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScannerService.kt
+          test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScreenCaptureService.kt
           test -f work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi/ic_launcher.png
           echo "Required files verified."
 
@@ -74,4 +74,3 @@ jobs:
           name: TRS-SHANTO-BOT-APK
           path: work/TRS_Premium_Overlay_Android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
