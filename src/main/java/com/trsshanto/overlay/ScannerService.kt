@@ -35,6 +35,7 @@ class ScannerService : Service() {
             "https://trs-premium-ai-bot.onrender.com"
 
         private const val TIMEFRAME = "5m"
+        private const val TRADE_DURATION = "1m"
         private const val SCAN_LIMIT = 6
         private const val REFRESH_INTERVAL = 70000L
     }
@@ -46,6 +47,8 @@ class ScannerService : Service() {
     private var floatingView: LinearLayout? = null
     private var signalText: TextView? = null
     private var pairText: TextView? = null
+    private var candleCountdownText: TextView? = null
+    private var tradeDurationText: TextView? = null
     private var detailText: TextView? = null
     private var statusText: TextView? = null
 
@@ -54,6 +57,14 @@ class ScannerService : Service() {
 
     @Volatile
     private var isRequestRunning = false
+
+    private val countdownRunnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            updateCandleCountdown()
+            mainHandler.postDelayed(this, 1000L)
+        }
+    }
 
     private val scanRunnable = object : Runnable {
         override fun run() {
@@ -85,6 +96,7 @@ class ScannerService : Service() {
 
         running = true
         mainHandler.post(scanRunnable)
+        mainHandler.post(countdownRunnable)
     }
 
     override fun onStartCommand(
@@ -197,6 +209,25 @@ class ScannerService : Service() {
         }
 
         container.addView(pairText)
+
+        tradeDurationText = makeText(
+            "TRADE DURATION: 1 MIN",
+            12,
+            Color.rgb(90, 235, 180)
+        ).apply {
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        container.addView(tradeDurationText)
+
+        candleCountdownText = makeText(
+            "NEXT 5M CANDLE IN: --:--",
+            14,
+            Color.rgb(255, 205, 85)
+        ).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        container.addView(candleCountdownText)
 
         signalText = makeText(
             "WAIT",
@@ -449,6 +480,21 @@ class ScannerService : Service() {
         }
     }
 
+    private fun updateCandleCountdown() {
+        val timeframeMillis = 5L * 60L * 1000L
+        val now = System.currentTimeMillis()
+        val remaining = timeframeMillis - (now % timeframeMillis)
+        val totalSeconds = (remaining + 999L) / 1000L
+        val minutes = totalSeconds / 60L
+        val seconds = totalSeconds % 60L
+        candleCountdownText?.text = String.format(
+            java.util.Locale.US,
+            "NEXT 5M CANDLE IN: %02d:%02d",
+            minutes,
+            seconds
+        )
+    }
+
     private fun showSignal(
         pair: String,
         signal: String,
@@ -457,7 +503,8 @@ class ScannerService : Service() {
         upVotes: Int,
         downVotes: Int
     ) {
-        pairText?.text = "$pair • $TIMEFRAME"
+        pairText?.text = "$pair • CANDLE: $TIMEFRAME"
+        tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = signal
 
@@ -482,7 +529,8 @@ class ScannerService : Service() {
     }
 
     private fun showWait(message: String) {
-        pairText?.text = "REAL MARKET • $TIMEFRAME"
+        pairText?.text = "REAL MARKET • CANDLE: $TIMEFRAME"
+        tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = "WAIT"
         signalText?.setTextColor(Color.YELLOW)
