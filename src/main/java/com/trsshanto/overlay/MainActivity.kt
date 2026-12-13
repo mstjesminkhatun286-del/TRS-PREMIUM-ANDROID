@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -29,6 +30,10 @@ class MainActivity : Activity() {
     private var startupCaptureRequested = false
     private var startupServicesStarted = false
 
+    private val navy = Color.rgb(7, 12, 28)
+    private val cyan = Color.rgb(42, 220, 255)
+    private val white = Color.WHITE
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createDashboard()
@@ -36,52 +41,79 @@ class MainActivity : Activity() {
     }
 
     private fun createDashboard() {
-        val root = LinearLayout(this).apply {
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            setBackgroundColor(Color.rgb(9, 15, 30))
+            setPadding(dp(18), dp(20), dp(18), dp(28))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(5, 10, 27), Color.rgb(15, 24, 52), Color.rgb(7, 12, 28))
+            )
         }
 
-        val title = TextView(this).apply {
-            text = "TRS SHANTO BOT"
-            textSize = 25f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            setPadding(dp(18), dp(22), dp(18), dp(22))
+            background = panelBackground(
+                intArrayOf(Color.rgb(24, 61, 112), Color.rgb(22, 32, 76), Color.rgb(45, 24, 91)),
+                Color.rgb(63, 208, 255)
+            )
+            elevation = dp(12).toFloat()
         }
-        root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)))
+        val crown = makeText("♛  ROYAL AI LION  ♛", 13f, Color.rgb(255, 208, 90), true, Gravity.CENTER)
+        hero.addView(crown, matchWrap())
+        val title = makeText("TRS SHANTO BOT", 27f, white, true, Gravity.CENTER)
+        title.setPadding(0, dp(7), 0, dp(3))
+        hero.addView(title, matchWrap())
+        hero.addView(makeText("PREMIUM INTELLIGENT MARKET SCANNER", 11f, cyan, true, Gravity.CENTER), matchWrap())
+        hero.addView(makeText("REAL MARKET  •  SMART ANALYSIS", 10f, Color.LTGRAY, false, Gravity.CENTER).apply {
+            setPadding(0, dp(9), 0, 0)
+        }, matchWrap())
+        page.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(18)
+        })
 
-        val subtitle = TextView(this).apply {
-            text = "PREMIUM REAL MARKET SCANNER"
-            textSize = 12f
-            setTextColor(Color.CYAN)
-            gravity = Gravity.CENTER
-        }
-        root.addView(subtitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)))
-
-        root.addView(makeLabel("BACKEND SERVER URL"))
+        page.addView(sectionTitle("⚙  MARKET SETTINGS"))
+        val settings = makeCard()
+        settings.addView(makeLabel("BACKEND SERVER URL"))
         backendInput = EditText(this).apply {
             setText(getSharedPreferences("trs_settings", MODE_PRIVATE).getString("backend_url", defaultBackend))
-            setTextColor(Color.WHITE)
+            setTextColor(white)
             setHintTextColor(Color.LTGRAY)
             setSingleLine(true)
-            textSize = 14f
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackground(inputBackground())
+            textSize = 13f
+            setPadding(dp(13), dp(8), dp(13), dp(8))
+            background = inputBackground()
         }
-        root.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
-
-        root.addView(makeLabel("CANDLE TIMEFRAME"))
-        timeframeSpinner = Spinner(this)
+        settings.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        settings.addView(makeLabel("CANDLE TIMEFRAME"))
+        timeframeSpinner = Spinner(this).apply {
+            background = inputBackground()
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
         val timeframes = listOf("1m", "3m", "5m", "10m", "15m", "20m", "30m", "45m", "1h")
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, timeframes)
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, timeframes) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                return (super.getView(position, convertView, parent) as TextView).apply {
+                    setTextColor(white)
+                    textSize = 14f
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+            }
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                    setTextColor(white)
+                    setBackgroundColor(Color.rgb(24, 36, 65))
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                }
+            }
+        }
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         timeframeSpinner.adapter = adapter
         val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("timeframe", "5m")
         timeframeSpinner.setSelection(timeframes.indexOf(savedTimeframe).coerceAtLeast(0))
-        root.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
-
-        root.addView(makeActionButton("SAVE SETTINGS", Color.rgb(30, 105, 180)) {
+        settings.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+        settings.addView(makeActionButton("✦  SAVE SETTINGS", intArrayOf(Color.rgb(25, 142, 210), Color.rgb(31, 75, 170))) {
             val backend = backendInput.text.toString().trim()
             if (!backend.startsWith("https://")) {
                 Toast.makeText(this, "সঠিক HTTPS Backend URL দিন", Toast.LENGTH_LONG).show()
@@ -93,87 +125,125 @@ class MainActivity : Activity() {
                 .apply()
             Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
         })
+        page.addView(settings, cardParams())
 
-        root.addView(makeActionButton("CHECK / GRANT OVERLAY PERMISSION", Color.rgb(35, 90, 125)) {
+        page.addView(sectionTitle("🚀  SCANNER CONTROLS"))
+        val controls = makeCard()
+        controls.addView(makeActionButton("◈  CHECK / GRANT OVERLAY PERMISSION", intArrayOf(Color.rgb(28, 130, 165), Color.rgb(20, 74, 118))) {
             checkOverlayPermission()
         })
-
-        root.addView(makeActionButton("START FLOATING SCANNER", Color.rgb(0, 135, 85)) {
+        controls.addView(makeActionButton("▶  START FLOATING SCANNER", intArrayOf(Color.rgb(0, 175, 125), Color.rgb(0, 100, 88))) {
             startScanner()
         })
-
-        root.addView(makeActionButton("START SCREEN CAPTURE", Color.rgb(120, 75, 170)) {
+        controls.addView(makeActionButton("▣  START SCREEN CAPTURE", intArrayOf(Color.rgb(140, 83, 220), Color.rgb(76, 48, 150))) {
             requestScreenCapture()
         })
-
-        root.addView(makeActionButton("STOP SCREEN CAPTURE", Color.rgb(150, 55, 55)) {
+        controls.addView(makeActionButton("■  STOP SCREEN CAPTURE", intArrayOf(Color.rgb(220, 82, 95), Color.rgb(135, 38, 70))) {
             stopScreenCapture()
         })
+        page.addView(controls, cardParams())
 
-        val otcInfo = TextView(this).apply {
-            text = "OTC MARKET: NOT AVAILABLE\nFree OTC live-data source is not verified."
-            textSize = 12f
-            setTextColor(Color.rgb(255, 190, 90))
-            gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(8), dp(14), dp(8), dp(8))
+        page.addView(sectionTitle("◉  MARKET STATUS"))
+        val status = makeCard()
+        status.addView(makeStatusLine("REAL MARKET", "SCANNER MODE", Color.rgb(66, 235, 170)))
+        val divider = View(this).apply { setBackgroundColor(Color.rgb(55, 76, 110)) }
+        status.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            topMargin = dp(12); bottomMargin = dp(12)
+        })
+        status.addView(makeStatusLine("OTC MARKET", "NOT AVAILABLE", Color.rgb(255, 187, 82)))
+        status.addView(makeText("Free OTC live-data source is not verified. No paid feed is enabled.", 11f, Color.LTGRAY, false, Gravity.START).apply {
+            setPadding(0, dp(7), 0, 0)
+        }, matchWrap())
+        page.addView(status, cardParams())
+
+        val footer = makeText(
+            "NO AUTO TRADING  •  SCREEN CAPTURE IS LOCAL ONLY\nVisual AI chart interpretation is not connected yet.",
+            11f, Color.rgb(174, 190, 216), false, Gravity.CENTER
+        )
+        footer.setPadding(dp(8), dp(12), dp(8), dp(8))
+        page.addView(footer, matchWrap())
+
+        val scroll = ScrollView(this).apply {
+            fillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(page)
         }
-        root.addView(otcInfo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        val info = TextView(this).apply {
-            text = "REAL MARKET ONLY\nNo OTC live feed • No Auto Trading\nScreen capture is local only.\nVisual AI chart interpretation is not connected yet."
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        root.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        setContentView(root)
+        setContentView(scroll)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun inputBackground(): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.rgb(28, 39, 60))
-        cornerRadius = dp(8).toFloat()
-        setStroke(dp(1), Color.rgb(75, 115, 155))
+    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+    private fun cardParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        bottomMargin = dp(16)
     }
 
-    private fun makeLabel(value: String): TextView = TextView(this).apply {
-        text = value
-        textSize = 12f
-        setTextColor(Color.CYAN)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(18), 0, dp(8))
+    private fun panelBackground(colors: IntArray, stroke: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR, colors
+    ).apply {
+        cornerRadius = dp(18).toFloat()
+        setStroke(dp(1), stroke)
     }
 
-    // Use a custom TextView instead of the Android default Button widget.
-    // This prevents theme tint/text contrast issues that can hide button captions.
-    private fun makeActionButton(value: String, color: Int, action: () -> Unit): TextView {
+    private fun makeCard() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(16))
+        background = panelBackground(
+            intArrayOf(Color.rgb(25, 39, 69), Color.rgb(15, 25, 49)),
+            Color.rgb(65, 111, 158)
+        )
+        elevation = dp(7).toFloat()
+    }
+
+    private fun sectionTitle(value: String) = makeText(value, 14f, cyan, true, Gravity.START).apply {
+        setPadding(dp(4), dp(2), dp(4), dp(10))
+    }
+
+    private fun makeText(value: String, size: Float, color: Int, bold: Boolean, gravityValue: Int) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            gravity = gravityValue
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(2), 0, dp(2))
+        }
+
+    private fun makeLabel(value: String) = makeText(value, 11f, Color.rgb(96, 222, 255), true, Gravity.START).apply {
+        setPadding(0, dp(12), 0, dp(7))
+    }
+
+    private fun inputBackground() = GradientDrawable().apply {
+        setColor(Color.rgb(10, 20, 42))
+        cornerRadius = dp(10).toFloat()
+        setStroke(dp(1), Color.rgb(70, 147, 193))
+    }
+
+    private fun makeStatusLine(left: String, right: String, statusColor: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(makeText(left, 13f, white, true, Gravity.START), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(makeText(right, 11f, statusColor, true, Gravity.END))
+    }
+
+    private fun makeActionButton(value: String, colors: IntArray, action: () -> Unit): TextView {
         return TextView(this).apply {
             text = value
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
-            isAllCaps = false
             isClickable = true
             isFocusable = true
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                setColor(color)
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.rgb(125, 190, 235))
-            }
+            background = panelBackground(colors, Color.rgb(135, 208, 245))
+            elevation = dp(5).toFloat()
             contentDescription = value
             setOnClickListener { action() }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(58)
-            ).apply {
-                setMargins(0, dp(10), 0, dp(3))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply {
+                setMargins(0, dp(7), 0, dp(5))
             }
         }
     }
