@@ -22,6 +22,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.concurrent.TimeUnit
 
 class ScreenCaptureService : Service() {
     companion object {
@@ -152,6 +157,27 @@ class ScreenCaptureService : Service() {
                                 ).also { if (it !== frame) frame.recycle() }
                             } else frame
                             val result = ChartVision.analyze(analysisBitmap)
+                            var recognizerText = ""
+                            var headerCrop: Bitmap? = null
+                            val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                            try {
+                                val headerHeight = (analysisBitmap.height * 0.30f).toInt().coerceIn(1, analysisBitmap.height)
+                                headerCrop = Bitmap.createBitmap(analysisBitmap, 0, 0, analysisBitmap.width, headerHeight)
+                                val ocr = Tasks.await(
+                                    textRecognizer.process(InputImage.fromBitmap(headerCrop, 0)),
+                                    6,
+                                    TimeUnit.SECONDS
+                                )
+                                recognizerText = ocr.text ?: ""
+                            } catch (_: Exception) {
+                                recognizerText = ""
+                            } finally {
+                                try { headerCrop?.recycle() } catch (_: Exception) { }
+                                try { textRecognizer.close() } catch (_: Exception) { }
+                            }
+                            val marketIdentity = MarketScreenRecognizer.parse(recognizerText)
+                            result.put("marketIdentity", marketIdentity)
+                            result.put("ocrText", recognizerText.take(1200))
                             analysisBitmap.recycle()
                             sendBroadcast(Intent(ACTION_VISION_RESULT).apply {
                                 setPackage(packageName)
