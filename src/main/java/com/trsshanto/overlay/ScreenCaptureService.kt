@@ -161,6 +161,13 @@ class ScreenCaptureService : Service() {
         }
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        releaseCapture()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         releaseCapture()
         super.onDestroy()
