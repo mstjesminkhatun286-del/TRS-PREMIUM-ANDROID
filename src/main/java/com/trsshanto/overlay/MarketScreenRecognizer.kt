@@ -19,11 +19,12 @@ object MarketScreenRecognizer {
         }
         val otc = Regex("""\bOTC\b""").containsMatchIn(normalized) || Regex("""_OTC\b""").containsMatchIn(normalized)
         val realMarker = Regex("""\bREAL(?:\s+MARKET)?\b""").containsMatchIn(normalized)
+        // Never infer REAL solely because an OTC label was not read.
+        // If the header does not explicitly identify the market type, WAIT.
         val mode = when {
             pair.isBlank() -> "UNKNOWN"
             otc -> "OTC"
             realMarker -> "REAL"
-            pair.isNotBlank() -> "REAL"
             else -> "UNKNOWN"
         }
         return JSONObject().put("pair", pair).put("marketMode", mode)
