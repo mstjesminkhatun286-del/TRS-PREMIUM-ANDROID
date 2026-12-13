@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -17,6 +18,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import android.util.DisplayMetrics
 import android.view.WindowManager
 
@@ -27,12 +30,16 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "capture_result_data"
         private const val CHANNEL_ID = "trs_screen_capture"
         private const val NOTIFICATION_ID = 4021
+        const val ACTION_VISION_RESULT = "com.trsshanto.overlay.CHART_VISION_RESULT"
+        const val EXTRA_VISION_JSON = "chart_vision_json"
     }
 
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val analysisBusy = AtomicBoolean(false)
+    @Volatile private var lastAnalysisAt = 0L
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -54,7 +61,7 @@ class ScreenCaptureService : Service() {
         createNotificationChannel()
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("TRS SHANTO BOT")
-            .setContentText("Screen capture active — frames stay on this device")
+            .setContentText("Quotex chart visual candle analysis active")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .build()
@@ -114,8 +121,53 @@ class ScreenCaptureService : Service() {
         )
         imageReader = reader
         reader.setOnImageAvailableListener({ source ->
-            val image = source.acquireLatestImage()
-            image?.close()
+            val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+            if (image != null) {
+                val now = System.currentTimeMillis()
+                if (now - lastAnalysisAt >= 2500L && analysisBusy.compareAndSet(false, true)) {
+                    lastAnalysisAt = now
+                    thread(name = "TRS-Chart-Vision") {
+                        try {
+                            val plane = image.planes[0]
+                            val buffer = plane.buffer
+                            val pixelStride = plane.pixelStride
+                            val rowStride = plane.rowStride
+                            val rowPadding = rowStride - pixelStride * image.width
+                            val paddedBitmap = Bitmap.createBitmap(
+                                image.width + rowPadding / pixelStride,
+                                image.height,
+                                Bitmap.Config.ARGB_8888
+                            )
+                            buffer.rewind()
+                            paddedBitmap.copyPixelsFromBuffer(buffer)
+                            val frame = Bitmap.createBitmap(paddedBitmap, 0, 0, image.width, image.height)
+                            paddedBitmap.recycle()
+                            val scale = minOf(1f, 900f / maxOf(frame.width, frame.height))
+                            val analysisBitmap = if (scale < 1f) {
+                                Bitmap.createScaledBitmap(
+                                    frame,
+                                    (frame.width * scale).toInt().coerceAtLeast(1),
+                                    (frame.height * scale).toInt().coerceAtLeast(1),
+                                    true
+                                ).also { if (it !== frame) frame.recycle() }
+                            } else frame
+                            val result = ChartVision.analyze(analysisBitmap)
+                            analysisBitmap.recycle()
+                            sendBroadcast(Intent(ACTION_VISION_RESULT).apply {
+                                setPackage(packageName)
+                                putExtra(EXTRA_VISION_JSON, result.toString())
+                            })
+                        } catch (_: Exception) {
+                            // Ignore a malformed frame and keep capture alive.
+                        } finally {
+                            image.close()
+                            analysisBusy.set(false)
+                        }
+                    }
+                } else {
+                    image.close()
+                }
+            }
         }, mainHandler)
 
         virtualDisplay = mediaProjection.createVirtualDisplay(
