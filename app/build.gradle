@@ -21,7 +21,7 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
+    dependencies {\n        implementation 'com.google.mlkit:text-recognition:16.0.1'\n    }\n\n    kotlinOptions {
         jvmTarget = '17'
     }
 }
