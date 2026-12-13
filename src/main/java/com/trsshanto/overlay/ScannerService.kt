@@ -179,7 +179,6 @@ class ScannerService : Service() {
                 .setContentText("REAL MARKET Scanner চলছে")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
-                .setSilent(true)
                 .build()
         } else {
             @Suppress("DEPRECATION")
@@ -188,7 +187,6 @@ class ScannerService : Service() {
                 .setContentText("REAL MARKET Scanner চলছে")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
-                .setSilent(true)
                 .build()
         }
     }
