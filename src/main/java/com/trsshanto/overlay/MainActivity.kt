@@ -2,22 +2,23 @@ package com.trsshanto.overlay
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.graphics.Color
-import android.graphics.Typeface
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.EditText
-import android.widget.Spinner
-import android.widget.ArrayAdapter
 
 class MainActivity : Activity() {
     private lateinit var backendInput: EditText
@@ -37,9 +38,10 @@ class MainActivity : Activity() {
     private fun createDashboard() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
+            setPadding(dp(20), dp(24), dp(20), dp(24))
             setBackgroundColor(Color.rgb(9, 15, 30))
         }
+
         val title = TextView(this).apply {
             text = "TRS SHANTO BOT"
             textSize = 25f
@@ -47,25 +49,28 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 65))
+        root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)))
+
         val subtitle = TextView(this).apply {
             text = "PREMIUM REAL MARKET SCANNER"
             textSize = 12f
             setTextColor(Color.CYAN)
             gravity = Gravity.CENTER
         }
-        root.addView(subtitle)
+        root.addView(subtitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)))
+
         root.addView(makeLabel("BACKEND SERVER URL"))
         backendInput = EditText(this).apply {
             setText(getSharedPreferences("trs_settings", MODE_PRIVATE).getString("backend_url", defaultBackend))
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
+            setHintTextColor(Color.LTGRAY)
             setSingleLine(true)
-            textSize = 13f
-            setPadding(12, 12, 12, 12)
-            setBackgroundColor(Color.rgb(28, 39, 60))
+            textSize = 14f
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackground(inputBackground())
         }
-        root.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 55))
+        root.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+
         root.addView(makeLabel("CANDLE TIMEFRAME"))
         timeframeSpinner = Spinner(this)
         val timeframes = listOf("1m", "3m", "5m", "10m", "15m", "20m", "30m", "45m", "1h")
@@ -74,58 +79,102 @@ class MainActivity : Activity() {
         timeframeSpinner.adapter = adapter
         val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("timeframe", "5m")
         timeframeSpinner.setSelection(timeframes.indexOf(savedTimeframe).coerceAtLeast(0))
-        root.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 55))
-        root.addView(makeButton("SAVE SETTINGS", Color.rgb(30, 105, 180)).apply {
-            setOnClickListener {
-                val backend = backendInput.text.toString().trim()
-                if (!backend.startsWith("https://")) {
-                    Toast.makeText(this@MainActivity, "সঠিক HTTPS Backend URL দিন", Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
-                getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
-                    .putString("backend_url", backend)
-                    .putString("timeframe", timeframeSpinner.selectedItem.toString())
-                    .apply()
-                Toast.makeText(this@MainActivity, "Settings saved", Toast.LENGTH_SHORT).show()
+        root.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+
+        root.addView(makeActionButton("SAVE SETTINGS", Color.rgb(30, 105, 180)) {
+            val backend = backendInput.text.toString().trim()
+            if (!backend.startsWith("https://")) {
+                Toast.makeText(this, "সঠিক HTTPS Backend URL দিন", Toast.LENGTH_LONG).show()
+                return@makeActionButton
             }
+            getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
+                .putString("backend_url", backend)
+                .putString("timeframe", timeframeSpinner.selectedItem.toString())
+                .apply()
+            Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
         })
-        root.addView(makeButton("CHECK / GRANT OVERLAY PERMISSION", Color.rgb(35, 90, 125)).apply {
-            setOnClickListener { checkOverlayPermission() }
+
+        root.addView(makeActionButton("CHECK / GRANT OVERLAY PERMISSION", Color.rgb(35, 90, 125)) {
+            checkOverlayPermission()
         })
-        root.addView(makeButton("START FLOATING SCANNER", Color.rgb(0, 135, 85)).apply {
-            setOnClickListener { startScanner() }
+
+        root.addView(makeActionButton("START FLOATING SCANNER", Color.rgb(0, 135, 85)) {
+            startScanner()
         })
-        root.addView(makeButton("START SCREEN CAPTURE", Color.rgb(120, 75, 170)).apply {
-            setOnClickListener { requestScreenCapture() }
+
+        root.addView(makeActionButton("START SCREEN CAPTURE", Color.rgb(120, 75, 170)) {
+            requestScreenCapture()
         })
-        root.addView(makeButton("STOP SCREEN CAPTURE", Color.rgb(150, 55, 55)).apply {
-            setOnClickListener { stopScreenCapture() }
+
+        root.addView(makeActionButton("STOP SCREEN CAPTURE", Color.rgb(150, 55, 55)) {
+            stopScreenCapture()
         })
+
+        val otcInfo = TextView(this).apply {
+            text = "OTC MARKET: NOT AVAILABLE\nFree OTC live-data source is not verified."
+            textSize = 12f
+            setTextColor(Color.rgb(255, 190, 90))
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(8), dp(14), dp(8), dp(8))
+        }
+        root.addView(otcInfo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         val info = TextView(this).apply {
-            text = "\nREAL MARKET ONLY\nNo OTC • No Auto Trading\nScreen capture is local only.\nVisual AI chart interpretation is not connected yet."
+            text = "REAL MARKET ONLY\nNo OTC live feed • No Auto Trading\nScreen capture is local only.\nVisual AI chart interpretation is not connected yet."
             textSize = 12f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         root.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         setContentView(root)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun inputBackground(): GradientDrawable = GradientDrawable().apply {
+        setColor(Color.rgb(28, 39, 60))
+        cornerRadius = dp(8).toFloat()
+        setStroke(dp(1), Color.rgb(75, 115, 155))
     }
 
     private fun makeLabel(value: String): TextView = TextView(this).apply {
         text = value
         textSize = 12f
         setTextColor(Color.CYAN)
-        setPadding(0, 20, 0, 8)
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, dp(18), 0, dp(8))
     }
 
-    private fun makeButton(value: String, color: Int): Button = Button(this).apply {
-        text = value
-        textSize = 12f
-        setTextColor(Color.WHITE)
-        setBackgroundColor(color)
-        isAllCaps = false
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 55).apply {
-            setMargins(0, 12, 0, 4)
+    // Use a custom TextView instead of the Android default Button widget.
+    // This prevents theme tint/text contrast issues that can hide button captions.
+    private fun makeActionButton(value: String, color: Int, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            isAllCaps = false
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(125, 190, 235))
+            }
+            contentDescription = value
+            setOnClickListener { action() }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(58)
+            ).apply {
+                setMargins(0, dp(10), 0, dp(3))
+            }
         }
     }
 
