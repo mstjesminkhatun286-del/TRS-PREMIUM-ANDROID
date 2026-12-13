@@ -175,7 +175,25 @@ class ScreenCaptureService : Service() {
                                 try { headerCrop?.recycle() } catch (_: Exception) { }
                             }
                             val preferredMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL") ?: "REAL"
-                            val marketIdentity = MarketScreenRecognizer.parse(recognizerText, preferredMode)
+                            var marketIdentity = MarketScreenRecognizer.parse(recognizerText, preferredMode)
+                            // The pair label is not always inside Quotex's top header. If header OCR
+                            // cannot identify it, retry against the full captured screen.
+                            if (!marketIdentity.optBoolean("recognized", false)) {
+                                try {
+                                    val fullOcr = Tasks.await(
+                                        textRecognizer.process(InputImage.fromBitmap(analysisBitmap, 0)),
+                                        8,
+                                        TimeUnit.SECONDS
+                                    )
+                                    val fullText = fullOcr.text ?: ""
+                                    if (fullText.isNotBlank()) {
+                                        recognizerText = (recognizerText + " " + fullText).take(4000)
+                                        marketIdentity = MarketScreenRecognizer.parse(recognizerText, preferredMode)
+                                    }
+                                } catch (_: Exception) {
+                                    // Keep the header OCR result and continue showing WAIT if identity is unclear.
+                                }
+                            }
                             result.put("marketIdentity", marketIdentity)
                             result.put("ocrText", recognizerText.take(1200))
                             analysisBitmap.recycle()
