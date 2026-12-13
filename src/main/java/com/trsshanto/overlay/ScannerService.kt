@@ -57,6 +57,9 @@ class ScannerService : Service() {
     private var candleCountdownText: TextView? = null
     private var tradeDurationText: TextView? = null
     @Volatile private var latestVisualSummary = "Chart vision waiting for Quotex screen"
+    @Volatile private var detectedPair = ""
+    @Volatile private var detectedMode = "UNKNOWN"
+    @Volatile private var identityReady = false
     private var visionReceiverRegistered = false
 
     private val chartVisionReceiver = object : BroadcastReceiver() {
@@ -71,6 +74,22 @@ class ScannerService : Service() {
                 val bias = vision.optString("visualBias", "WAIT")
                 val quality = vision.optString("quality", "LOW")
                 latestVisualSummary = "SCREEN CHART: $bias | candles $count | UP $up / DOWN $down | $quality"
+                val identity = vision.optJSONObject("marketIdentity")
+                val recognized = identity?.optBoolean("recognized", false) == true
+                val pair = if (recognized) identity?.optString("pair", "") ?: "" else ""
+                val mode = if (recognized) identity?.optString("marketMode", "UNKNOWN") ?: "UNKNOWN" else "UNKNOWN"
+                val ready = recognized && pair.isNotBlank() && mode in setOf("REAL", "OTC")
+                if (pair != detectedPair || mode != detectedMode || ready != identityReady) {
+                    detectedPair = pair
+                    detectedMode = mode
+                    identityReady = ready
+                    mainHandler.post {
+                        if (running) {
+                            if (ready) showWait("Market changed. Validating fresh data.", pair, mode)
+                            else showWait("Market identity unclear. No signal.")
+                        }
+                    }
+                }
             } catch (_: Exception) {
                 latestVisualSummary = "Chart vision: unable to read this frame"
             }
@@ -507,126 +526,134 @@ class ScannerService : Service() {
 
     private fun scanMarket() {
         if (!running || isRequestRunning) return
-
         isRequestRunning = true
-
-        thread {
+        thread(name = "TRS-Strict-Market-Scan") {
             var connection: HttpURLConnection? = null
-
             try {
                 val prefs = getSharedPreferences("trs_settings", MODE_PRIVATE)
                 val backend = (prefs.getString("backend_url", BASE_URL) ?: BASE_URL).trim().trimEnd('/')
+                val signalMode = prefs.getString("signal_mode", "LIVE") ?: "LIVE"
+
+                if (signalMode == "LIVE") {
+                    val pairAtStart = detectedPair
+                    val modeAtStart = detectedMode
+                    if (!identityReady || pairAtStart.isBlank() || modeAtStart !in setOf("REAL", "OTC")) {
+                        mainHandler.post { if (running) showWait("Quotex pair / REAL-OTC not recognized.") }
+                        return@thread
+                    }
+
+                    var apiPair = pairAtStart
+                    if (modeAtStart == "OTC") {
+                        val catalogConnection = URL(backend + "/api/pairs?marketMode=OTC").openConnection() as HttpURLConnection
+                        try {
+                            catalogConnection.connectTimeout = 15000
+                            catalogConnection.readTimeout = 30000
+                            if (catalogConnection.responseCode != 200) throw Exception("OTC pair catalogue unavailable")
+                            val catalog = JSONObject(catalogConnection.inputStream.bufferedReader().use { it.readText() })
+                            val pairs = catalog.optJSONArray("pairs") ?: throw Exception("OTC catalogue empty")
+                            val target = pairAtStart.replace("/", "").replace("-", "").replace("_", "").uppercase()
+                            var match = ""
+                            for (i in 0 until pairs.length()) {
+                                val item = pairs.optJSONObject(i) ?: continue
+                                val id = item.optString("id", "")
+                                val normalized = id.replace("OTC", "").replace("/", "").replace("-", "").replace("_", "").uppercase()
+                                if (normalized == target && item.optBoolean("open", true)) {
+                                    match = id
+                                    break
+                                }
+                            }
+                            if (match.isBlank()) throw Exception("This OTC pair is not in the verified provider catalogue")
+                            apiPair = match
+                        } finally {
+                            catalogConnection.disconnect()
+                        }
+                    }
+
+                    val queryPair = URLEncoder.encode(apiPair, "UTF-8")
+                    val url = backend + "/api/analyze?marketMode=" + modeAtStart + "&pair=" + queryPair + "&timeframe=1m&count=120"
+                    connection = URL(url).openConnection() as HttpURLConnection
+                    connection.requestMethod = "GET"
+                    connection.connectTimeout = 20000
+                    connection.readTimeout = 90000
+                    connection.setRequestProperty("Accept", "application/json")
+                    if (connection.responseCode != 200) throw Exception("Market data HTTP " + connection.responseCode)
+                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    if (!json.optBoolean("connected", false)) throw Exception(json.optString("error", "Live data unavailable"))
+                    if (json.optString("marketMode") != modeAtStart || json.optString("pair") != apiPair) throw Exception("Market identity mismatch")
+                    if (json.optInt("candleCount", 0) < 55) throw Exception("Insufficient candle history")
+                    val candles = json.optJSONArray("candles") ?: throw Exception("Candles missing")
+                    if (candles.length() < 55) throw Exception("Insufficient candles")
+                    val lastCandle = candles.optJSONObject(candles.length() - 1) ?: throw Exception("Last candle invalid")
+                    val lastTime = lastCandle.optLong("time", 0L)
+                    val age = System.currentTimeMillis() / 1000L - lastTime
+                    if (lastTime <= 0L || age > 180L || age < -30L) throw Exception("Candle feed is stale or timestamp invalid")
+
+                    val analysis = json.optJSONObject("analysis") ?: throw Exception("Analysis missing")
+                    val signal = analysis.optString("signal", "WAIT").uppercase()
+                    val confidence = analysis.optDouble("confidence", 0.0)
+                    val upVotes = analysis.optDouble("upVotes", 0.0)
+                    val downVotes = analysis.optDouble("downVotes", 0.0)
+                    val filters = analysis.optJSONObject("filters")
+                    val valid = signal in setOf("UP", "DOWN") &&
+                        confidence >= 68.0 &&
+                        kotlin.math.abs(upVotes - downVotes) >= 2.2 &&
+                        filters?.optBoolean("lowVolatility", false) != true &&
+                        filters?.optBoolean("momentumExhaustion", false) != true
+
+                    mainHandler.post {
+                        if (!running) return@post
+                        if (!identityReady || detectedPair != pairAtStart || detectedMode != modeAtStart) {
+                            showWait("Market changed during analysis. Rechecking.")
+                        } else if (valid) {
+                            showSignal(pairAtStart, signal, confidence, analysis.optString("price", ""), upVotes.toInt(), downVotes.toInt(), modeAtStart)
+                        } else {
+                            showWait("No high-agreement setup. Wait.", pairAtStart, modeAtStart)
+                        }
+                    }
+                    return@thread
+                }
+
+                // PRIVATE mode stays a separate REAL-market multi-pair scanner.
                 val timeframe = prefs.getString("timeframe", TIMEFRAME) ?: TIMEFRAME
-                val mode = prefs.getString("market_mode", "REAL") ?: "REAL"
                 val encodedTimeframe = URLEncoder.encode(timeframe, "UTF-8")
-
-                val endpoint =
-                    "$backend/api/scanner" +
-                    "?marketMode=$mode" +
-                    "&timeframe=$encodedTimeframe" +
-                    "&limit=$SCAN_LIMIT"
-
-                connection =
-                    URL(endpoint).openConnection()
-                        as HttpURLConnection
-
+                val endpoint = backend + "/api/scanner?marketMode=REAL&timeframe=" + encodedTimeframe + "&limit=" + SCAN_LIMIT
+                connection = URL(endpoint).openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 20000
                 connection.readTimeout = 90000
-
-                connection.setRequestProperty(
-                    "Accept",
-                    "application/json"
-                )
-
-                val responseCode = connection.responseCode
-
-                if (responseCode != 200) {
-                    throw Exception("API HTTP $responseCode")
-                }
-
-                val response =
-                    connection.inputStream.bufferedReader().use {
-                        it.readText()
-                    }
-
-                val json = JSONObject(response)
-                val results = json.optJSONArray("results")
-                    ?: throw Exception("Scanner results missing")
-
-                if (results.length() == 0) {
-                    throw Exception("No market results")
-                }
-
+                connection.setRequestProperty("Accept", "application/json")
+                if (connection.responseCode != 200) throw Exception("Scanner HTTP " + connection.responseCode)
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val results = json.optJSONArray("results") ?: throw Exception("Scanner results missing")
                 var bestPair = ""
                 var bestSignal = "WAIT"
                 var bestConfidence = -1.0
                 var bestPrice = ""
-                var bestUpVotes = 0
-                var bestDownVotes = 0
-
+                var bestUp = 0
+                var bestDown = 0
                 for (i in 0 until results.length()) {
-                    val item =
-                        results.optJSONObject(i) ?: continue
-
-                    val signal =
-                        item.optString("signal", "WAIT")
-                            .uppercase()
-
-                    val confidence =
-                        item.optDouble("confidence", 0.0)
-
-                    val upVotes = item.optInt("upVotes", 0)
-                    val downVotes = item.optInt("downVotes", 0)
-
-                    val hasAgreement =
-                        kotlin.math.abs(upVotes - downVotes) >= 2
-
-                    val isValid =
-                        (signal == "UP" || signal == "DOWN") &&
-                        confidence >= 60.0 &&
-                        hasAgreement
-
-                    if (isValid && confidence > bestConfidence) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val direction = item.optString("signal", "WAIT").uppercase()
+                    val confidence = item.optDouble("confidence", 0.0)
+                    val up = item.optDouble("upVotes", 0.0)
+                    val down = item.optDouble("downVotes", 0.0)
+                    if (direction in setOf("UP", "DOWN") && confidence >= 68.0 &&
+                        kotlin.math.abs(up - down) >= 2.2 && confidence > bestConfidence) {
                         bestPair = item.optString("pair", "")
-                        bestSignal = signal
+                        bestSignal = direction
                         bestConfidence = confidence
                         bestPrice = item.optString("price", "")
-                        bestUpVotes = upVotes
-                        bestDownVotes = downVotes
+                        bestUp = up.toInt()
+                        bestDown = down.toInt()
                     }
                 }
-
                 mainHandler.post {
                     if (!running) return@post
-
-                    if (bestSignal == "UP" ||
-                        bestSignal == "DOWN"
-                    ) {
-                        showSignal(
-                            bestPair,
-                            bestSignal,
-                            bestConfidence,
-                            bestPrice,
-                            bestUpVotes,
-                            bestDownVotes
-                        )
-                    } else {
-                        showWait(
-                            "No validated setup. No trade."
-                        )
-                    }
+                    if (bestSignal in setOf("UP", "DOWN")) showSignal(bestPair, bestSignal, bestConfidence, bestPrice, bestUp, bestDown, "REAL")
+                    else showWait("No validated private setup.")
                 }
-
             } catch (e: Exception) {
-                mainHandler.post {
-                    if (running) {
-                        showWait(
-                            "Data unavailable: " +
-                            (e.message ?: "Connection error")
-                        )
-                    }
-                }
+                mainHandler.post { if (running) showWait(e.message ?: "Live data unavailable.") }
             } finally {
                 connection?.disconnect()
                 isRequestRunning = false
@@ -655,10 +682,10 @@ class ScannerService : Service() {
         confidence: Double,
         price: String,
         upVotes: Int,
-        downVotes: Int
+        downVotes: Int,
+        marketMode: String
     ) {
-        val selectedMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL") ?: "REAL"
-        val modeLabel = if (selectedMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
+        val modeLabel = if (marketMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
         pairText?.text = "$modeLabel • $pair • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
@@ -679,10 +706,14 @@ class ScannerService : Service() {
 
     }
 
-    private fun showWait(message: String) {
-        val selectedMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL") ?: "REAL"
-        val modeLabel = if (selectedMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
-        pairText?.text = "$modeLabel • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
+    private fun showWait(message: String, pairOverride: String = "", modeOverride: String = "") {
+        val modeLabel = when (modeOverride) {
+            "OTC" -> "QUOTEX OTC"
+            "REAL" -> "REAL MARKET"
+            else -> "MARKET UNKNOWN"
+        }
+        val pairLabel = if (pairOverride.isNotBlank()) pairOverride + " • " else ""
+        pairText?.text = "$modeLabel • $pairLabel CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = "WAIT"
