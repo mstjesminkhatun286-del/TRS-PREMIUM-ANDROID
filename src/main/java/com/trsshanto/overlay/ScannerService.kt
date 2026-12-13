@@ -34,7 +34,7 @@ class ScannerService : Service() {
         private const val BASE_URL =
             "https://trs-premium-ai-bot.onrender.com"
 
-        private const val TIMEFRAME = "5m"
+        private const val TIMEFRAME = "1m"
         private const val TRADE_DURATION = "1m"
         private const val SCAN_LIMIT = 6
         private const val REFRESH_INTERVAL = 70000L
@@ -211,7 +211,7 @@ class ScannerService : Service() {
         container.addView(pairText)
 
         tradeDurationText = makeText(
-            "TRADE DURATION: 1 MIN",
+            "TRADE DURATION: 1 MIN • UTC+6",
             12,
             Color.rgb(90, 235, 180)
         ).apply {
@@ -220,7 +220,7 @@ class ScannerService : Service() {
         container.addView(tradeDurationText)
 
         candleCountdownText = makeText(
-            "NEXT 5M CANDLE IN: --:--",
+            "NEXT 1M CANDLE IN: --:--",
             14,
             Color.rgb(255, 205, 85)
         ).apply {
@@ -481,7 +481,7 @@ class ScannerService : Service() {
     }
 
     private fun updateCandleCountdown() {
-        val timeframeMillis = 5L * 60L * 1000L
+        val timeframeMillis = 60L * 1000L
         val now = System.currentTimeMillis()
         val remaining = timeframeMillis - (now % timeframeMillis)
         val totalSeconds = (remaining + 999L) / 1000L
@@ -489,7 +489,7 @@ class ScannerService : Service() {
         val seconds = totalSeconds % 60L
         candleCountdownText?.text = String.format(
             java.util.Locale.US,
-            "NEXT 5M CANDLE IN: %02d:%02d",
+            "NEXT 1M CANDLE IN: %02d:%02d",
             minutes,
             seconds
         )
@@ -503,7 +503,7 @@ class ScannerService : Service() {
         upVotes: Int,
         downVotes: Int
     ) {
-        pairText?.text = "$pair • CANDLE: $TIMEFRAME"
+        pairText?.text = "$pair • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = signal
@@ -529,7 +529,7 @@ class ScannerService : Service() {
     }
 
     private fun showWait(message: String) {
-        pairText?.text = "REAL MARKET • CANDLE: $TIMEFRAME"
+        pairText?.text = "REAL MARKET • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = "WAIT"
