@@ -44,6 +44,7 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val analysisBusy = AtomicBoolean(false)
+    private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     @Volatile private var lastAnalysisAt = 0L
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -159,7 +160,6 @@ class ScreenCaptureService : Service() {
                             val result = ChartVision.analyze(analysisBitmap)
                             var recognizerText = ""
                             var headerCrop: Bitmap? = null
-                            val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                             try {
                                 val headerHeight = (analysisBitmap.height * 0.30f).toInt().coerceIn(1, analysisBitmap.height)
                                 headerCrop = Bitmap.createBitmap(analysisBitmap, 0, 0, analysisBitmap.width, headerHeight)
@@ -173,7 +173,6 @@ class ScreenCaptureService : Service() {
                                 recognizerText = ""
                             } finally {
                                 try { headerCrop?.recycle() } catch (_: Exception) { }
-                                try { textRecognizer.close() } catch (_: Exception) { }
                             }
                             val marketIdentity = MarketScreenRecognizer.parse(recognizerText)
                             result.put("marketIdentity", marketIdentity)
@@ -214,6 +213,7 @@ class ScreenCaptureService : Service() {
         imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
         imageReader = null
+        try { textRecognizer.close() } catch (_: Exception) { }
         val current = projection
         projection = null
         if (current != null) {
