@@ -70,7 +70,7 @@ class MainActivity : Activity() {
         val title = makeText("TRS SHANTO BOT", 27f, white, true, Gravity.CENTER)
         title.setPadding(0, dp(7), 0, dp(3))
         hero.addView(title, matchWrap())
-        hero.addView(makeText("REAL MARKET  •  LIVE SCANNER", 11f, cyan, true, Gravity.CENTER), matchWrap())
+        hero.addView(makeText("REAL MARKET  •  QUOTEX OTC", 11f, cyan, true, Gravity.CENTER), matchWrap())
         hero.addView(makeText("SCANNING  •  CANDLE PATTERNS  •  SMART ANALYSIS", 9f, Color.LTGRAY, false, Gravity.CENTER).apply {
             setPadding(0, dp(9), 0, 0)
         }, matchWrap())
@@ -180,8 +180,8 @@ class MainActivity : Activity() {
         status.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
             topMargin = dp(12); bottomMargin = dp(12)
         })
-        status.addView(makeStatusLine("QUOTEX OTC", "PROVIDER CATALOGUE", Color.rgb(255, 187, 82)))
-        status.addView(makeText("OTC instruments load dynamically from OTCharts. Free access is limited to five Quotex instruments; larger lists require an eligible plan.", 11f, Color.LTGRAY, false, Gravity.START).apply {
+        status.addView(makeStatusLine("QUOTEX OTC", "OTC FEED + BACKUP", Color.rgb(255, 187, 82)))
+        status.addView(makeText("Loads up to 15 verified Quotex OTC FX pairs from the provider catalogue. OTCharts is preferred when available; OTCFeed is used as a fallback. Actual pairs and live candle access depend on provider availability and limits.", 11f, Color.LTGRAY, false, Gravity.START).apply {
             setPadding(0, dp(7), 0, 0)
         }, matchWrap())
         page.addView(status, cardParams())
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
             startupServicesStarted = true
             startScanner()
-            Toast.makeText(this, "Screen capture ও Real Market scanner চালু হয়েছে।", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Screen capture ও নির্বাচিত Market Mode scanner চালু হয়েছে।", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             startupServicesStarted = false
             Toast.makeText(this, "Capture start error: ${e.message}", Toast.LENGTH_LONG).show()
