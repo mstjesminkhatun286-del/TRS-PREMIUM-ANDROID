@@ -104,7 +104,7 @@ class MainActivity : Activity() {
 
         val privateCard = makeCard()
         privateCard.addView(makeText("②  PRIVATE AI SIGNAL", 18f, Color.rgb(102, 190, 255), true, Gravity.CENTER), matchWrap())
-        privateCard.addView(makeText("শুধু REAL MARKET-এর সমর্থিত পেয়ার স্ক্যান করে প্রতি ৫ মিনিটে প্রাইভেট সিগন্যাল আপডেট।", 13f, white, false, Gravity.CENTER).apply {
+        privateCard.addView(makeText("REAL MARKET-এর সার্ভার-যাচাইকৃত নতুন সেটআপ পেলেই সিগন্যাল দেখাবে; নির্ভরযোগ্য সেটআপ না থাকলে WAIT।", 13f, white, false, Gravity.CENTER).apply {
             setPadding(0, dp(10), 0, dp(12))
         }, matchWrap())
         privateCard.addView(makeActionButton("✦  START PRIVATE AI SIGNAL", intArrayOf(Color.rgb(37, 105, 205), Color.rgb(48, 48, 145))) {
@@ -120,7 +120,7 @@ class MainActivity : Activity() {
         page.addView(privateCard, cardParams())
 
         page.addView(makeText(
-            "LIVE CHART: screen-capture permission required\nPRIVATE SIGNAL: REAL MARKET only • 5-minute update target\nNO AUTO TRADING • Signals are analytical estimates, not guarantees.",
+            "LIVE CHART: screen-capture permission required\nPRIVATE SIGNAL: REAL MARKET only • cached result refresh every 5 seconds; server market scans are quota-limited\nNO AUTO TRADING • Signals are analytical estimates, not guarantees.",
             11f, Color.rgb(174, 190, 216), false, Gravity.CENTER
         ).apply { setPadding(dp(8), dp(12), dp(8), dp(8)) }, matchWrap())
 
