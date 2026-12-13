@@ -42,7 +42,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createDashboard()
-        // Services start only when the user selects a mode.
+        // Auto-start the live chart analyzer on app launch. Android still requires
+        // the user to approve Overlay and MediaProjection permissions.
+        window.decorView.post { beginAutomaticStartup() }
     }
 
     private fun createDashboard() {
