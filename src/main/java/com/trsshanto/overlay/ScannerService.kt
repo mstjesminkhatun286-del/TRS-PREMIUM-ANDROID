@@ -49,6 +49,9 @@ class ScannerService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var floatingView: LinearLayout? = null
+    private var compactView: TextView? = null
+    private var floatingParams: WindowManager.LayoutParams? = null
+    private var compactMode = true
     private var signalText: TextView? = null
     private var pairText: TextView? = null
     private var candleCountdownText: TextView? = null
@@ -250,6 +253,9 @@ class ScannerService : Service() {
         close.setOnClickListener {
             stopSelf()
         }
+        val minimize = makeText("−", 22, Color.WHITE).apply { gravity = Gravity.CENTER }
+        header.addView(minimize, LinearLayout.LayoutParams(dp(35), dp(32)))
+        minimize.setOnClickListener { showCompact() }
 
         container.addView(header)
 
@@ -420,14 +426,66 @@ class ScannerService : Service() {
             }
         }
 
+        val mini = makeText("♛", 23, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(0, 180, 150), Color.rgb(28, 55, 145))
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke(dp(2), Color.rgb(100, 240, 255))
+            }
+            elevation = dp(14).toFloat()
+            setOnClickListener { showExpanded() }
+        }
+        val miniParams = WindowManager.LayoutParams(
+            dp(58), dp(58),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150) }
+
         return try {
-            windowManager.addView(container, params)
+            floatingParams = params
+            compactView = mini
+            windowManager.addView(mini, miniParams)
+            compactMode = true
             floatingView = container
             true
         } catch (_: Exception) {
             floatingView = null
+            compactView = null
             false
         }
+    }
+
+    private fun showCompact() {
+        try {
+            floatingView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
+            val mini = compactView ?: return
+            if (!mini.isAttachedToWindow) {
+                val d = resources.displayMetrics.density
+                val p = WindowManager.LayoutParams(
+                    (58 * d).toInt(), (58 * d).toInt(),
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    PixelFormat.TRANSLUCENT
+                ).apply { gravity = Gravity.TOP or Gravity.END; x = (12 * d).toInt(); y = (150 * d).toInt() }
+                windowManager.addView(mini, p)
+            }
+            compactMode = true
+        } catch (_: Exception) { }
+    }
+
+    private fun showExpanded() {
+        try {
+            compactView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
+            val full = floatingView ?: return
+            val p = floatingParams ?: return
+            if (!full.isAttachedToWindow) windowManager.addView(full, p)
+            compactMode = false
+        } catch (_: Exception) { }
     }
 
     private fun makeText(
@@ -668,14 +726,10 @@ class ScannerService : Service() {
             visionReceiverRegistered = false
         }
 
-        try {
-            floatingView?.let {
-                windowManager.removeView(it)
-            }
-        } catch (_: Exception) {
-        }
-
+        try { floatingView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) } } catch (_: Exception) { }
+        try { compactView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) } } catch (_: Exception) { }
         floatingView = null
+        compactView = null
 
         super.onDestroy()
     }
