@@ -46,9 +46,21 @@ class MainActivity : Activity() {
     }
 
     private fun createDashboard() {
+        // Internal defaults are retained for the existing services; they are not shown as settings.
+        backendInput = EditText(this).apply { setText(defaultBackend) }
+        timeframeSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, listOf("1m"))
+            setSelection(0)
+        }
+        marketModeSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, listOf("REAL MARKET", "QUOTEX OTC"))
+            setSelection(0)
+        }
+
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(20), dp(18), dp(28))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(24), dp(20), dp(28))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(5, 10, 27), Color.rgb(15, 24, 52), Color.rgb(7, 12, 28))
@@ -58,7 +70,7 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(22), dp(18), dp(22))
+            setPadding(dp(16), dp(20), dp(16), dp(20))
             background = panelBackground(
                 intArrayOf(Color.rgb(24, 61, 112), Color.rgb(22, 32, 76), Color.rgb(45, 24, 91)),
                 Color.rgb(63, 208, 255)
@@ -66,132 +78,47 @@ class MainActivity : Activity() {
             elevation = dp(12).toFloat()
         }
         hero.addView(HackerHeroView(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(148)))
-        hero.addView(makeText("⌁  MARKET HACKER  •  AI ANALYSIS  ⌁", 13f, Color.rgb(75, 231, 255), true, Gravity.CENTER), matchWrap())
-        val title = makeText("TRS SHANTO BOT", 27f, white, true, Gravity.CENTER)
-        title.setPadding(0, dp(7), 0, dp(3))
-        hero.addView(title, matchWrap())
-        hero.addView(makeText("REAL MARKET  •  QUOTEX OTC", 11f, cyan, true, Gravity.CENTER), matchWrap())
-        hero.addView(makeText("SCANNING  •  CANDLE PATTERNS  •  SMART ANALYSIS", 9f, Color.LTGRAY, false, Gravity.CENTER).apply {
-            setPadding(0, dp(9), 0, 0)
-        }, matchWrap())
+        hero.addView(makeText("TRS PREMIUM AI BOT", 25f, white, true, Gravity.CENTER), matchWrap())
+        hero.addView(makeText("TWO INTELLIGENT MODES", 11f, cyan, true, Gravity.CENTER), matchWrap())
         page.addView(hero, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(18)
+            bottomMargin = dp(24)
         })
 
-        page.addView(sectionTitle("⚙  MARKET SETTINGS"))
-        val settings = makeCard()
-        settings.addView(makeLabel("BACKEND SERVER URL"))
-        backendInput = EditText(this).apply {
-            setText(getSharedPreferences("trs_settings", MODE_PRIVATE).getString("backend_url", defaultBackend))
-            setTextColor(white)
-            setHintTextColor(Color.LTGRAY)
-            setSingleLine(true)
-            textSize = 13f
-            setPadding(dp(13), dp(8), dp(13), dp(8))
-            background = inputBackground()
-        }
-        settings.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
-        settings.addView(makeLabel("MARKET MODE"))
-        marketModeSpinner = Spinner(this).apply {
-            background = inputBackground()
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-        }
-        val marketModes = listOf("REAL MARKET", "QUOTEX OTC")
-        val modeAdapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, marketModes) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                return (super.getView(position, convertView, parent) as TextView).apply {
-                    setTextColor(white); textSize = 14f
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                }
+        val liveCard = makeCard()
+        liveCard.addView(makeText("①  LIVE CHART ANALYZER", 18f, Color.rgb(85, 245, 190), true, Gravity.CENTER), matchWrap())
+        liveCard.addView(makeText("Quotex REAL MARKET অথবা OTC—তুমি যে চার্ট খুলবে, স্ক্রিন ক্যাপচার করে সেটিই বিশ্লেষণ করবে।", 13f, white, false, Gravity.CENTER).apply {
+            setPadding(0, dp(10), 0, dp(12))
+        }, matchWrap())
+        liveCard.addView(makeActionButton("▶  START LIVE CHART ANALYZER", intArrayOf(Color.rgb(0, 175, 125), Color.rgb(0, 100, 88))) {
+            if (!Settings.canDrawOverlays(this)) {
+                checkOverlayPermission()
+            } else {
+                requestScreenCapture()
             }
-            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-                return (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                    setTextColor(white); setBackgroundColor(Color.rgb(24, 36, 65))
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                }
-            }
-        }
-        marketModeSpinner.adapter = modeAdapter
-        val savedMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL")
-        marketModeSpinner.setSelection(if (savedMode == "OTC") 1 else 0)
-        settings.addView(marketModeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
-        settings.addView(makeLabel("CANDLE TIMEFRAME"))
-        timeframeSpinner = Spinner(this).apply {
-            background = inputBackground()
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-        }
-        val timeframes = listOf("1m")
-        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, timeframes) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                return (super.getView(position, convertView, parent) as TextView).apply {
-                    setTextColor(white)
-                    textSize = 14f
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                }
-            }
-            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-                return (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                    setTextColor(white)
-                    setBackgroundColor(Color.rgb(24, 36, 65))
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                }
-            }
-        }
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        timeframeSpinner.adapter = adapter
-        val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("timeframe", "1m")
-        timeframeSpinner.setSelection(timeframes.indexOf(savedTimeframe).coerceAtLeast(0))
-        settings.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
-        settings.addView(makeActionButton("✦  SAVE SETTINGS", intArrayOf(Color.rgb(25, 142, 210), Color.rgb(31, 75, 170))) {
-            val backend = backendInput.text.toString().trim()
-            if (!backend.startsWith("https://")) {
-                Toast.makeText(this, "সঠিক HTTPS Backend URL দিন", Toast.LENGTH_LONG).show()
-                return@makeActionButton
-            }
+        })
+        page.addView(liveCard, cardParams())
+
+        val privateCard = makeCard()
+        privateCard.addView(makeText("②  PRIVATE AI SIGNAL", 18f, Color.rgb(102, 190, 255), true, Gravity.CENTER), matchWrap())
+        privateCard.addView(makeText("শুধু REAL MARKET-এর সমর্থিত পেয়ার স্ক্যান করে প্রতি ৫ মিনিটে প্রাইভেট সিগন্যাল আপডেট।", 13f, white, false, Gravity.CENTER).apply {
+            setPadding(0, dp(10), 0, dp(12))
+        }, matchWrap())
+        privateCard.addView(makeActionButton("✦  START PRIVATE AI SIGNAL", intArrayOf(Color.rgb(37, 105, 205), Color.rgb(48, 48, 145))) {
+            marketModeSpinner.setSelection(0)
             getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
-                .putString("backend_url", backend)
-                .putString("timeframe", timeframeSpinner.selectedItem.toString())
-                .putString("market_mode", if (marketModeSpinner.selectedItemPosition == 1) "OTC" else "REAL")
+                .putString("backend_url", defaultBackend)
+                .putString("timeframe", "1m")
+                .putString("market_mode", "REAL")
+                .putString("signal_mode", "PRIVATE")
                 .apply()
-            Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
-        })
-        page.addView(settings, cardParams())
-
-        page.addView(sectionTitle("🚀  SCANNER CONTROLS"))
-        val controls = makeCard()
-        controls.addView(makeActionButton("◈  CHECK / GRANT OVERLAY PERMISSION", intArrayOf(Color.rgb(28, 130, 165), Color.rgb(20, 74, 118))) {
-            checkOverlayPermission()
-        })
-        controls.addView(makeActionButton("▶  START FLOATING SCANNER", intArrayOf(Color.rgb(0, 175, 125), Color.rgb(0, 100, 88))) {
             startScanner()
         })
-        controls.addView(makeActionButton("▣  START SCREEN CAPTURE", intArrayOf(Color.rgb(140, 83, 220), Color.rgb(76, 48, 150))) {
-            requestScreenCapture()
-        })
-        controls.addView(makeActionButton("■  STOP SCREEN CAPTURE", intArrayOf(Color.rgb(220, 82, 95), Color.rgb(135, 38, 70))) {
-            stopScreenCapture()
-        })
-        page.addView(controls, cardParams())
+        page.addView(privateCard, cardParams())
 
-        page.addView(sectionTitle("◉  MARKET STATUS"))
-        val status = makeCard()
-        status.addView(makeStatusLine("REAL MARKET", "TWELVE DATA MODE", Color.rgb(66, 235, 170)))
-        val divider = View(this).apply { setBackgroundColor(Color.rgb(55, 76, 110)) }
-        status.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-            topMargin = dp(12); bottomMargin = dp(12)
-        })
-        status.addView(makeStatusLine("QUOTEX OTC", "OTC FEED + BACKUP", Color.rgb(255, 187, 82)))
-        status.addView(makeText("Loads up to 15 verified Quotex OTC FX pairs from the provider catalogue. OTCharts is preferred when available; OTCFeed is used as a fallback. Actual pairs and live candle access depend on provider availability and limits.", 11f, Color.LTGRAY, false, Gravity.START).apply {
-            setPadding(0, dp(7), 0, 0)
-        }, matchWrap())
-        page.addView(status, cardParams())
-
-        val footer = makeText(
-            "NO AUTO TRADING  •  SCREEN CAPTURE IS LOCAL ONLY\nOn-device Quotex candle recognition • Visual estimate, not guaranteed signals.",
+        page.addView(makeText(
+            "LIVE CHART: screen-capture permission required\nPRIVATE SIGNAL: REAL MARKET only • 5-minute update target\nNO AUTO TRADING • Signals are analytical estimates, not guarantees.",
             11f, Color.rgb(174, 190, 216), false, Gravity.CENTER
-        )
-        footer.setPadding(dp(8), dp(12), dp(8), dp(8))
-        page.addView(footer, matchWrap())
+        ).apply { setPadding(dp(8), dp(12), dp(8), dp(8)) }, matchWrap())
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
