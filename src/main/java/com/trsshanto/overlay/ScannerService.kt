@@ -56,6 +56,7 @@ class ScannerService : Service() {
     private var pairText: TextView? = null
     private var candleCountdownText: TextView? = null
     private var tradeDurationText: TextView? = null
+    private var signalDetailText: TextView? = null
     @Volatile private var latestVisualSummary = "Chart vision waiting for Quotex screen"
     @Volatile private var detectedPair = ""
     @Volatile private var detectedMode = "UNKNOWN"
@@ -354,6 +355,13 @@ class ScannerService : Service() {
         }
 
         container.addView(signalText)
+
+        signalDetailText = makeText("Waiting for validated market data...", 11, Color.rgb(188, 220, 245)).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(7), dp(6), dp(3))
+            maxLines = 3
+        }
+        container.addView(signalDetailText)
 
         val params = WindowManager.LayoutParams(
             dp(285),
@@ -699,9 +707,11 @@ class ScannerService : Service() {
             setStroke((resources.displayMetrics.density * 2).toInt(), if (signal == "UP") Color.rgb(112, 255, 207) else Color.rgb(255, 142, 168))
         }
 
-        val confidenceText =
-            String.format("%.1f%%", confidence)
-
+        val scoreText = String.format(java.util.Locale.US, "%.1f", confidence)
+        val priceText = if (price.isNotBlank()) " • PRICE: $price" else ""
+        val voteText = if (upVotes + downVotes > 0) " • UP/DOWN VOTES: $upVotes/$downVotes" else ""
+        signalDetailText?.text = "SETUP SCORE: $scoreText/100$priceText$voteText"
+        signalDetailText?.setTextColor(Color.rgb(170, 255, 220))
     }
 
     private fun showWait(message: String, pairOverride: String = "", modeOverride: String = "") {
@@ -723,6 +733,8 @@ class ScannerService : Service() {
             cornerRadius = resources.displayMetrics.density * 15
             setStroke((resources.displayMetrics.density * 2).toInt(), Color.rgb(255, 211, 87))
         }
+        signalDetailText?.text = message
+        signalDetailText?.setTextColor(Color.rgb(255, 220, 145))
 
     }
 
