@@ -39,7 +39,7 @@ class ScannerService : Service() {
 
         private const val TIMEFRAME = "1m"
         private const val TRADE_DURATION = "1m"
-        private const val SCAN_LIMIT = 6
+        private const val SCAN_LIMIT = 1
         private const val LIVE_REFRESH_INTERVAL = 2500L
         private const val PRIVATE_REFRESH_INTERVAL = 300000L
     }
