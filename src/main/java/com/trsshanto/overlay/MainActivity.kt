@@ -195,7 +195,7 @@ class MainActivity : Activity() {
             glow.shader = null
             glow.color = Color.rgb(0, 170, 255)
             glow.style = Paint.Style.STROKE
-            glow.strokeWidth = dp(1.5).toFloat()
+            glow.strokeWidth = dp(2).toFloat()
             canvas.drawRoundRect(RectF(1f, 1f, w - 1f, h - 1f), dp(14).toFloat(), dp(14).toFloat(), glow)
             glow.style = Paint.Style.FILL
 
@@ -210,7 +210,7 @@ class MainActivity : Activity() {
                 val x = w * candleX[i]
                 val y = h * candleY[i]
                 glow.color = if (i % 2 == 0) Color.rgb(0, 245, 150) else Color.rgb(255, 65, 105)
-                glow.strokeWidth = dp(1.5).toFloat()
+                glow.strokeWidth = dp(2).toFloat()
                 canvas.drawLine(x, y - dp(16), x, y + dp(18), glow)
                 canvas.drawRect(x - dp(4), y - dp(7), x + dp(4), y + dp(8), glow)
             }
@@ -240,7 +240,7 @@ class MainActivity : Activity() {
             canvas.drawRoundRect(RectF(cx - dp(55), h * .67f, cx + dp(55), h * .94f), dp(5).toFloat(), dp(5).toFloat(), shape)
             glow.color = Color.rgb(0, 192, 255)
             glow.style = Paint.Style.STROKE
-            glow.strokeWidth = dp(1.5).toFloat()
+            glow.strokeWidth = dp(2).toFloat()
             canvas.drawRoundRect(RectF(cx - dp(55), h * .67f, cx + dp(55), h * .94f), dp(5).toFloat(), dp(5).toFloat(), glow)
             glow.style = Paint.Style.FILL
             val chart = Path().apply {
