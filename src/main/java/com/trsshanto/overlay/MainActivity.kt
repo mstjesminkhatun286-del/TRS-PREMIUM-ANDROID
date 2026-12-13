@@ -51,7 +51,7 @@ class MainActivity : Activity() {
         // Internal defaults are retained for the existing services; they are not shown as settings.
         backendInput = EditText(this).apply { setText(defaultBackend) }
         timeframeSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, listOf("1m"))
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, listOf("1m", "3m", "5m", "10m", "15m", "30m", "45m", "1h"))
             setSelection(0)
         }
         marketModeSpinner = Spinner(this).apply {
@@ -91,10 +91,12 @@ class MainActivity : Activity() {
         liveCard.addView(makeText("Quotex REAL MARKET অথবা OTC—তুমি যে চার্ট খুলবে, স্ক্রিন ক্যাপচার করে সেটিই বিশ্লেষণ করবে।", 13f, white, false, Gravity.CENTER).apply {
             setPadding(0, dp(10), 0, dp(12))
         }, matchWrap())
+        liveCard.addView(makeLabel("CHART ANALYSIS TIMEFRAME"))
+        liveCard.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { bottomMargin = dp(10) })
         liveCard.addView(makeActionButton("▶  START LIVE CHART ANALYZER", intArrayOf(Color.rgb(0, 175, 125), Color.rgb(0, 100, 88))) {
             getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
                 .putString("backend_url", defaultBackend)
-                .putString("timeframe", "1m")
+                .putString("timeframe", timeframeSpinner.selectedItem?.toString() ?: "1m")
                 .putString("market_mode", "REAL")
                 .putString("signal_mode", "LIVE")
                 .apply()
