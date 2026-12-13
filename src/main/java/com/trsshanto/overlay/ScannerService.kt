@@ -639,11 +639,27 @@ class ScannerService : Service() {
                 val price = json.optString("price", "")
                 val scannedPairs = json.optInt("scannedPairs", 0)
                 val totalPairs = json.optInt("totalPairs", 0)
+                val results = json.optJSONArray("results")
+                var matchingResultFound = false
+                if (results != null) {
+                    for (index in 0 until results.length()) {
+                        val item = results.optJSONObject(index) ?: continue
+                        if (item.optString("pair") == pair &&
+                            item.optString("signal").uppercase() == signal &&
+                            item.optDouble("confidence", 0.0) >= 68.0) {
+                            matchingResultFound = true
+                            break
+                        }
+                    }
+                }
                 val valid = !stale &&
                     signal in setOf("UP", "DOWN") &&
                     confidence >= 68.0 &&
                     pair.isNotBlank() &&
-                    price.isNotBlank()
+                    price.isNotBlank() &&
+                    scannedPairs > 0 &&
+                    totalPairs >= 22 &&
+                    matchingResultFound
 
                 mainHandler.post {
                     if (!running) return@post
@@ -653,6 +669,8 @@ class ScannerService : Service() {
                         val detail = when {
                             stale -> "Private scan snapshot is stale. Waiting for a fresh server scan."
                             scannedPairs <= 0 -> "No completed REAL MARKET scan is available yet."
+                            totalPairs < 22 -> "Server scan coverage is incomplete. No signal."
+                            !matchingResultFound -> "Signal did not match its scanned-pair result. Rechecking."
                             else -> "No validated private setup. WAIT."
                         }
                         showWait(detail, pair, "REAL")
