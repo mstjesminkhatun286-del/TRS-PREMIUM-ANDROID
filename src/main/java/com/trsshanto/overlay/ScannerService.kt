@@ -40,7 +40,8 @@ class ScannerService : Service() {
         private const val TIMEFRAME = "1m"
         private const val TRADE_DURATION = "1m"
         private const val SCAN_LIMIT = 6
-        private const val REFRESH_INTERVAL = 70000L
+        private const val LIVE_REFRESH_INTERVAL = 2500L
+        private const val PRIVATE_REFRESH_INTERVAL = 300000L
     }
 
     private lateinit var windowManager: WindowManager
@@ -96,7 +97,9 @@ class ScannerService : Service() {
             if (!running) return
 
             scanMarket()
-            mainHandler.postDelayed(this, REFRESH_INTERVAL)
+            val signalMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("signal_mode", "LIVE") ?: "LIVE"
+            val interval = if (signalMode == "PRIVATE") PRIVATE_REFRESH_INTERVAL else LIVE_REFRESH_INTERVAL
+            mainHandler.postDelayed(this, interval)
         }
     }
 
