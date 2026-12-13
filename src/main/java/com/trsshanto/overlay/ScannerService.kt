@@ -6,6 +6,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -51,6 +54,28 @@ class ScannerService : Service() {
     private var tradeDurationText: TextView? = null
     private var detailText: TextView? = null
     private var statusText: TextView? = null
+    @Volatile private var latestVisualSummary = "Chart vision waiting for Quotex screen"
+    private var visionReceiverRegistered = false
+
+    private val chartVisionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ScreenCaptureService.ACTION_VISION_RESULT) return
+            val raw = intent.getStringExtra(ScreenCaptureService.EXTRA_VISION_JSON) ?: return
+            try {
+                val vision = JSONObject(raw)
+                val count = vision.optInt("detectedCandles", 0)
+                val up = vision.optInt("upCandles", 0)
+                val down = vision.optInt("downCandles", 0)
+                val bias = vision.optString("visualBias", "WAIT")
+                val quality = vision.optString("quality", "LOW")
+                latestVisualSummary = "SCREEN CHART: $bias | candles $count | UP $up / DOWN $down | $quality"
+                detailText?.text = latestVisualSummary + "\n" + (detailText?.text?.toString() ?: "")
+                statusText?.text = if (quality == "USABLE") "QUOTEX VISUAL CANDLE READER • ACTIVE" else "QUOTEX CHART VISION • LOW VISIBILITY"
+            } catch (_: Exception) {
+                latestVisualSummary = "Chart vision: unable to read this frame"
+            }
+        }
+    }
 
     @Volatile
     private var running = false
@@ -82,6 +107,7 @@ class ScannerService : Service() {
             getSystemService(WINDOW_SERVICE) as WindowManager
 
         createNotificationChannel()
+        registerChartVisionReceiver()
         startForeground(NOTIFICATION_ID, createNotification())
 
         if (!Settings.canDrawOverlays(this)) {
@@ -107,6 +133,21 @@ class ScannerService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun registerChartVisionReceiver() {
+        if (visionReceiverRegistered) return
+        val filter = IntentFilter(ScreenCaptureService.ACTION_VISION_RESULT)
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(chartVisionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(chartVisionReceiver, filter)
+            }
+            visionReceiverRegistered = true
+        } catch (_: Exception) {
+            visionReceiverRegistered = false
+        }
+    }
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -583,7 +624,7 @@ class ScannerService : Service() {
             String.format("%.1f%%", confidence)
 
         detailText?.text =
-            "Confidence: $confidenceText\n" +
+            "SCREEN CHART: $latestVisualSummary\nConfidence: $confidenceText\n" +
             "Price: $price\n" +
             "UP votes: $upVotes | DOWN votes: $downVotes"
 
@@ -607,7 +648,7 @@ class ScannerService : Service() {
             setStroke((resources.displayMetrics.density * 2).toInt(), Color.rgb(255, 211, 87))
         }
 
-        detailText?.text = message
+        detailText?.text = "$latestVisualSummary\n$message"
         statusText?.text = "$modeLabel • No confirmed direction"
     }
 
@@ -619,6 +660,10 @@ class ScannerService : Service() {
     override fun onDestroy() {
         running = false
         mainHandler.removeCallbacksAndMessages(null)
+        if (visionReceiverRegistered) {
+            try { unregisterReceiver(chartVisionReceiver) } catch (_: Exception) { }
+            visionReceiverRegistered = false
+        }
 
         try {
             floatingView?.let {
