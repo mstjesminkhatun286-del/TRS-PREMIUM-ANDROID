@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             background = inputBackground()
             setPadding(dp(8), dp(4), dp(8), dp(4))
         }
-        val timeframes = listOf("1m", "3m", "5m", "10m", "15m", "20m", "30m", "45m", "1h")
+        val timeframes = listOf("1m")
         val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, timeframes) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 return (super.getView(position, convertView, parent) as TextView).apply {
@@ -110,7 +110,7 @@ class MainActivity : Activity() {
         }
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         timeframeSpinner.adapter = adapter
-        val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("timeframe", "5m")
+        val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("timeframe", "1m")
         timeframeSpinner.setSelection(timeframes.indexOf(savedTimeframe).coerceAtLeast(0))
         settings.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
         settings.addView(makeActionButton("✦  SAVE SETTINGS", intArrayOf(Color.rgb(25, 142, 210), Color.rgb(31, 75, 170))) {
@@ -164,7 +164,7 @@ class MainActivity : Activity() {
         page.addView(footer, matchWrap())
 
         val scroll = ScrollView(this).apply {
-            fillViewport = true
+            isFillViewport = true
             isVerticalScrollBarEnabled = false
             addView(page)
         }
@@ -284,7 +284,7 @@ class MainActivity : Activity() {
         try {
             val prefs = getSharedPreferences("trs_settings", MODE_PRIVATE)
             val backend = backendInput.text.toString().trim().ifBlank { defaultBackend }
-            val timeframe = timeframeSpinner.selectedItem?.toString() ?: "5m"
+            val timeframe = timeframeSpinner.selectedItem?.toString() ?: "1m"
             prefs.edit().putString("backend_url", backend).putString("timeframe", timeframe).apply()
             val intent = Intent(this, ScannerService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
