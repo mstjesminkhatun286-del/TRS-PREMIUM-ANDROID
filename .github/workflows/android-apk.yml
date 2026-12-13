@@ -48,7 +48,8 @@ jobs:
           cp src/main/java/com/trsshanto/overlay/MainActivity.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
           cp src/main/java/com/trsshanto/overlay/ScannerService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
           cp src/main/java/com/trsshanto/overlay/ScreenCaptureService.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
-          cp src/main/java/com/trsshanto/overlay/ChartVision.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/\n          cp src/main/java/com/trsshanto/overlay/MarketScreenRecognizer.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
+          cp src/main/java/com/trsshanto/overlay/ChartVision.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
+          cp src/main/java/com/trsshanto/overlay/MarketScreenRecognizer.kt work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/
 
       - name: Install app icon without ZIP
         run: |
@@ -62,7 +63,8 @@ jobs:
           test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MainActivity.kt
           test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScannerService.kt
           test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ScreenCaptureService.kt
-          test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ChartVision.kt\n          test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MarketScreenRecognizer.kt
+          test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/ChartVision.kt
+          test -f work/TRS_Premium_Overlay_Android/app/src/main/java/com/trsshanto/overlay/MarketScreenRecognizer.kt
           test -f work/TRS_Premium_Overlay_Android/app/src/main/res/mipmap-mdpi/ic_launcher.png
           echo "Required files verified."
 
