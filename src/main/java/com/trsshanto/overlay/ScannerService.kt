@@ -152,20 +152,37 @@ class ScannerService : Service() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = roundedBackground(
-                Color.rgb(13, 20, 38),
-                dp(14)
-            )
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.rgb(7, 24, 57),
+                    Color.rgb(31, 28, 83),
+                    Color.rgb(12, 47, 75)
+                )
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(2), Color.rgb(63, 218, 255))
+            }
+            elevation = dp(22).toFloat()
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), dp(5), dp(7), dp(5))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(0, 174, 205), Color.rgb(83, 48, 184))
+            ).apply {
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(130, 238, 255))
+            }
+            elevation = dp(6).toFloat()
         }
 
         val title = makeText(
-            "TRS PREMIUM AI",
+            "♛  TRS PREMIUM AI  ♛",
             15,
             Color.WHITE
         ).apply {
@@ -194,10 +211,14 @@ class ScannerService : Service() {
 
         container.addView(
             makeText(
-                "REAL MARKET • AUTO SCANNER",
+                "✦  REAL MARKET  •  LIVE SCANNER  ✦",
                 10,
-                Color.LTGRAY
-            )
+                Color.rgb(111, 232, 255)
+            ).apply {
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setPadding(0, dp(9), 0, dp(5))
+            }
         )
 
         pairText = makeText(
@@ -206,36 +227,65 @@ class ScannerService : Service() {
             Color.WHITE
         ).apply {
             typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(8), dp(5), dp(8))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(25, 55, 104), Color.rgb(39, 39, 104))
+            ).apply {
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(70, 160, 225))
+            }
         }
 
         container.addView(pairText)
 
         tradeDurationText = makeText(
-            "TRADE DURATION: 1 MIN • UTC+6",
-            12,
-            Color.rgb(90, 235, 180)
+            "⏱  TRADE: 1 MIN  •  BANGLADESH UTC+6",
+            11,
+            Color.rgb(119, 255, 202)
         ).apply {
             typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(7), dp(4), dp(7))
         }
         container.addView(tradeDurationText)
 
         candleCountdownText = makeText(
-            "NEXT 1M CANDLE IN: --:--",
+            "⌛ NEXT 1M CANDLE: --:--",
             14,
-            Color.rgb(255, 205, 85)
+            Color.rgb(255, 224, 105)
         ).apply {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            setPadding(dp(5), dp(9), dp(5), dp(9))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(112, 61, 12), Color.rgb(104, 42, 80))
+            ).apply {
+                cornerRadius = dp(11).toFloat()
+                setStroke(dp(1), Color.rgb(255, 205, 89))
+            }
+            elevation = dp(5).toFloat()
         }
         container.addView(candleCountdownText)
 
         signalText = makeText(
             "WAIT",
-            30,
-            Color.YELLOW
+            32,
+            Color.rgb(255, 238, 120)
         ).apply {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(112, 79, 12), Color.rgb(83, 47, 20))
+            ).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(2), Color.rgb(255, 211, 87))
+            }
+            elevation = dp(9).toFloat()
         }
 
         container.addView(signalText)
@@ -243,23 +293,29 @@ class ScannerService : Service() {
         detailText = makeText(
             "Waiting for market data",
             11,
-            Color.LTGRAY
-        )
+            Color.rgb(221, 235, 255)
+        ).apply {
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+        }
 
         container.addView(detailText)
 
         statusText = makeText(
-            "Connecting...",
+            "● CONNECTING...",
             10,
-            Color.CYAN
-        )
+            Color.rgb(89, 226, 255)
+        ).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(2))
+        }
 
         container.addView(statusText)
 
         val footer = makeText(
-            "NO AUTO TRADE • DRAG TO MOVE",
+            "◆  NO AUTO TRADE  •  DRAG TO MOVE  ◆",
             9,
-            Color.GRAY
+            Color.rgb(162, 177, 215)
         ).apply {
             gravity = Gravity.CENTER
         }
@@ -508,13 +564,15 @@ class ScannerService : Service() {
 
         signalText?.text = signal
 
-        signalText?.setTextColor(
-            if (signal == "UP") {
-                Color.rgb(0, 255, 130)
-            } else {
-                Color.rgb(255, 75, 75)
-            }
-        )
+        signalText?.setTextColor(Color.WHITE)
+        signalText?.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (signal == "UP") intArrayOf(Color.rgb(0, 190, 126), Color.rgb(0, 92, 110))
+            else intArrayOf(Color.rgb(225, 53, 83), Color.rgb(113, 24, 87))
+        ).apply {
+            cornerRadius = resources.displayMetrics.density * 15
+            setStroke((resources.displayMetrics.density * 2).toInt(), if (signal == "UP") Color.rgb(112, 255, 207) else Color.rgb(255, 142, 168))
+        }
 
         val confidenceText =
             String.format("%.1f%%", confidence)
@@ -533,7 +591,14 @@ class ScannerService : Service() {
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = "WAIT"
-        signalText?.setTextColor(Color.YELLOW)
+        signalText?.setTextColor(Color.rgb(255, 238, 120))
+        signalText?.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(112, 79, 12), Color.rgb(83, 47, 20))
+        ).apply {
+            cornerRadius = resources.displayMetrics.density * 15
+            setStroke((resources.displayMetrics.density * 2).toInt(), Color.rgb(255, 211, 87))
+        }
 
         detailText?.text = message
         statusText?.text = "No confirmed direction"
