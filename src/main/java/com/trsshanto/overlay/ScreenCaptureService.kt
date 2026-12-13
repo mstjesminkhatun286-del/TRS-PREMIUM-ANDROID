@@ -64,7 +64,6 @@ class ScreenCaptureService : Service() {
             .setContentText("Quotex chart visual candle analysis active")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
-            .setSilent(true)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
