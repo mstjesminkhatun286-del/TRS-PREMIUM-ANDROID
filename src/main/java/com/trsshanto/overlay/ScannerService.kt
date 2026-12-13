@@ -37,7 +37,6 @@ class ScannerService : Service() {
         private const val BASE_URL =
             "https://trs-premium-ai-bot.onrender.com"
 
-        private const val TIMEFRAME = "1m"
         private const val TRADE_DURATION = "1m"
         private const val SCAN_LIMIT = 1
         private const val LIVE_REFRESH_INTERVAL = 2500L
@@ -45,6 +44,20 @@ class ScannerService : Service() {
     }
 
     private lateinit var windowManager: WindowManager
+
+    private fun selectedTimeframe(): String = getSharedPreferences("trs_settings", MODE_PRIVATE)
+        .getString("timeframe", "1m")?.takeIf { it in setOf("1m", "3m", "5m", "10m", "15m", "30m", "45m", "1h") } ?: "1m"
+
+    private fun timeframeMillis(): Long = when (selectedTimeframe()) {
+        "3m" -> 3L * 60_000L
+        "5m" -> 5L * 60_000L
+        "10m" -> 10L * 60_000L
+        "15m" -> 15L * 60_000L
+        "30m" -> 30L * 60_000L
+        "45m" -> 45L * 60_000L
+        "1h" -> 60L * 60_000L
+        else -> 60_000L
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -578,7 +591,7 @@ class ScannerService : Service() {
                     }
 
                     val queryPair = URLEncoder.encode(apiPair, "UTF-8")
-                    val url = backend + "/api/analyze?marketMode=" + modeAtStart + "&pair=" + queryPair + "&timeframe=1m&count=120"
+                    val url = backend + "/api/analyze?marketMode=" + modeAtStart + "&pair=" + queryPair + "&timeframe=" + selectedTimeframe() + "&count=120"
                     connection = URL(url).openConnection() as HttpURLConnection
                     connection.requestMethod = "GET"
                     connection.connectTimeout = 20000
@@ -686,15 +699,15 @@ class ScannerService : Service() {
     }
 
     private fun updateCandleCountdown() {
-        val timeframeMillis = 60L * 1000L
+        val candleMillis = timeframeMillis()
         val now = System.currentTimeMillis()
-        val remaining = timeframeMillis - (now % timeframeMillis)
+        val remaining = candleMillis - (now % candleMillis)
         val totalSeconds = (remaining + 999L) / 1000L
         val minutes = totalSeconds / 60L
         val seconds = totalSeconds % 60L
         candleCountdownText?.text = String.format(
             java.util.Locale.US,
-            "NEXT 1M CANDLE IN: %02d:%02d",
+            "NEXT ${selectedTimeframe().uppercase()} CANDLE IN: %02d:%02d",
             minutes,
             seconds
         )
@@ -711,7 +724,7 @@ class ScannerService : Service() {
         privateSignal: Boolean = false
     ) {
         val modeLabel = if (marketMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
-        pairText?.text = "$modeLabel • $pair • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
+        pairText?.text = "$modeLabel • $pair • CANDLE: ${selectedTimeframe()} • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = signal
