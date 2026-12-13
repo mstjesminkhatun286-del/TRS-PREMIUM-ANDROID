@@ -23,6 +23,7 @@ object MarketScreenRecognizer {
             pair.isBlank() -> "UNKNOWN"
             otc -> "OTC"
             realMarker -> "REAL"
+            pair.isNotBlank() -> "REAL"
             else -> "UNKNOWN"
         }
         return JSONObject().put("pair", pair).put("marketMode", mode)
