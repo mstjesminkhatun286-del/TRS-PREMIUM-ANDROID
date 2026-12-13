@@ -664,7 +664,7 @@ class ScannerService : Service() {
                 mainHandler.post {
                     if (!running) return@post
                     if (valid) {
-                        showSignal(pair, signal, confidence, price, 0, 0, "REAL")
+                        showSignal(pair, signal, confidence, price, 0, 0, "REAL", true)
                     } else {
                         val detail = when {
                             stale -> "Private scan snapshot is stale. Waiting for a fresh server scan."
@@ -707,7 +707,8 @@ class ScannerService : Service() {
         price: String,
         upVotes: Int,
         downVotes: Int,
-        marketMode: String
+        marketMode: String,
+        privateSignal: Boolean = false
     ) {
         val modeLabel = if (marketMode == "OTC") "QUOTEX OTC" else "REAL MARKET"
         pairText?.text = "$modeLabel • $pair • CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
@@ -728,7 +729,11 @@ class ScannerService : Service() {
         val scoreText = String.format(java.util.Locale.US, "%.1f", confidence)
         val priceText = if (price.isNotBlank()) " • PRICE: $price" else ""
         val voteText = if (upVotes + downVotes > 0) " • UP/DOWN VOTES: $upVotes/$downVotes" else ""
-        signalDetailText?.text = "SETUP SCORE: $scoreText/100$priceText$voteText"
+        signalDetailText?.text = if (privateSignal) {
+            "NEXT 1M CANDLE ESTIMATE • AGREEMENT SCORE: $scoreText/100$priceText"
+        } else {
+            "SETUP SCORE: $scoreText/100$priceText$voteText"
+        }
         signalDetailText?.setTextColor(Color.rgb(170, 255, 220))
     }
 
