@@ -187,7 +187,7 @@ class MainActivity : Activity() {
         page.addView(status, cardParams())
 
         val footer = makeText(
-            "NO AUTO TRADING  •  SCREEN CAPTURE IS LOCAL ONLY\nVisual AI chart interpretation is not connected yet.",
+            "NO AUTO TRADING  •  SCREEN CAPTURE IS LOCAL ONLY\nOn-device Quotex candle recognition • Visual estimate, not guaranteed signals.",
             11f, Color.rgb(174, 190, 216), false, Gravity.CENTER
         )
         footer.setPadding(dp(8), dp(12), dp(8), dp(8))
