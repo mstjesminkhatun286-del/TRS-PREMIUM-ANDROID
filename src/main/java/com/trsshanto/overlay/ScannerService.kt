@@ -41,7 +41,7 @@ class ScannerService : Service() {
         private const val TRADE_DURATION = "1m"
         private const val SCAN_LIMIT = 1
         private const val LIVE_REFRESH_INTERVAL = 2500L
-        private const val PRIVATE_REFRESH_INTERVAL = 300000L
+        private const val PRIVATE_REFRESH_INTERVAL = 5000L
     }
 
     private lateinit var windowManager: WindowManager
@@ -613,44 +613,42 @@ class ScannerService : Service() {
                     return@thread
                 }
 
-                // PRIVATE mode stays a separate REAL-market multi-pair scanner.
-                val timeframe = prefs.getString("timeframe", TIMEFRAME) ?: TIMEFRAME
-                val encodedTimeframe = URLEncoder.encode(timeframe, "UTF-8")
-                val endpoint = backend + "/api/scanner?marketMode=REAL&timeframe=" + encodedTimeframe + "&limit=" + SCAN_LIMIT
+                // PRIVATE mode reads the latest server-validated snapshot.
+                // The backend scheduler performs quota-limited REAL pair scans;
+                // this client only refreshes the cached result and never starts extra provider scans.
+                val endpoint = backend + "/api/private-signal"
                 connection = URL(endpoint).openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
-                connection.connectTimeout = 20000
-                connection.readTimeout = 90000
+                connection.connectTimeout = 15000
+                connection.readTimeout = 25000
                 connection.setRequestProperty("Accept", "application/json")
-                if (connection.responseCode != 200) throw Exception("Scanner HTTP " + connection.responseCode)
+                if (connection.responseCode != 200) throw Exception("Private signal HTTP " + connection.responseCode)
                 val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                val results = json.optJSONArray("results") ?: throw Exception("Scanner results missing")
-                var bestPair = ""
-                var bestSignal = "WAIT"
-                var bestConfidence = -1.0
-                var bestPrice = ""
-                var bestUp = 0
-                var bestDown = 0
-                for (i in 0 until results.length()) {
-                    val item = results.optJSONObject(i) ?: continue
-                    val direction = item.optString("signal", "WAIT").uppercase()
-                    val confidence = item.optDouble("confidence", 0.0)
-                    val up = item.optDouble("upVotes", 0.0)
-                    val down = item.optDouble("downVotes", 0.0)
-                    if (direction in setOf("UP", "DOWN") && confidence >= 68.0 &&
-                        kotlin.math.abs(up - down) >= 2.2 && confidence > bestConfidence) {
-                        bestPair = item.optString("pair", "")
-                        bestSignal = direction
-                        bestConfidence = confidence
-                        bestPrice = item.optString("price", "")
-                        bestUp = up.toInt()
-                        bestDown = down.toInt()
-                    }
-                }
+                val stale = json.optBoolean("stale", true)
+                val signal = json.optString("signal", "WAIT").uppercase()
+                val confidence = json.optDouble("confidence", 0.0)
+                val pair = json.optString("pair", "")
+                val price = json.optString("price", "")
+                val scannedPairs = json.optInt("scannedPairs", 0)
+                val totalPairs = json.optInt("totalPairs", 0)
+                val valid = !stale &&
+                    signal in setOf("UP", "DOWN") &&
+                    confidence >= 68.0 &&
+                    pair.isNotBlank() &&
+                    price.isNotBlank()
+
                 mainHandler.post {
                     if (!running) return@post
-                    if (bestSignal in setOf("UP", "DOWN")) showSignal(bestPair, bestSignal, bestConfidence, bestPrice, bestUp, bestDown, "REAL")
-                    else showWait("No validated private setup.")
+                    if (valid) {
+                        showSignal(pair, signal, confidence, price, 0, 0, "REAL")
+                    } else {
+                        val detail = when {
+                            stale -> "Private scan snapshot is stale. Waiting for a fresh server scan."
+                            scannedPairs <= 0 -> "No completed REAL MARKET scan is available yet."
+                            else -> "No validated private setup. WAIT."
+                        }
+                        showWait(detail, pair, "REAL")
+                    }
                 }
             } catch (e: Exception) {
                 mainHandler.post { if (running) showWait(e.message ?: "Live data unavailable.") }
