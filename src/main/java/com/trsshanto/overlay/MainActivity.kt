@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createDashboard()
-        beginAutomaticStartup()
+        // Services start only when the user selects a mode.
     }
 
     private fun createDashboard() {
@@ -90,11 +90,13 @@ class MainActivity : Activity() {
             setPadding(0, dp(10), 0, dp(12))
         }, matchWrap())
         liveCard.addView(makeActionButton("▶  START LIVE CHART ANALYZER", intArrayOf(Color.rgb(0, 175, 125), Color.rgb(0, 100, 88))) {
-            if (!Settings.canDrawOverlays(this)) {
-                checkOverlayPermission()
-            } else {
-                requestScreenCapture()
-            }
+            getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
+                .putString("backend_url", defaultBackend)
+                .putString("timeframe", "1m")
+                .putString("market_mode", "REAL")
+                .putString("signal_mode", "LIVE")
+                .apply()
+            if (!Settings.canDrawOverlays(this)) checkOverlayPermission() else requestScreenCapture()
         })
         page.addView(liveCard, cardParams())
 
@@ -327,7 +329,6 @@ class MainActivity : Activity() {
             prefs.edit().putString("backend_url", backend).putString("timeframe", timeframe).putString("market_mode", marketMode).apply()
             val intent = Intent(this, ScannerService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            Toast.makeText(this, if (marketMode == "OTC") "Quotex OTC scanner started" else "Real-market scanner started", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(this, "Scanner error: ${e.message}", Toast.LENGTH_LONG).show()
         }
