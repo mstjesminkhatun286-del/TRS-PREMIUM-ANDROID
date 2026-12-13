@@ -607,7 +607,7 @@ class ScannerService : Service() {
                     val lastCandle = candles.optJSONObject(candles.length() - 1) ?: throw Exception("Last candle invalid")
                     val lastTime = lastCandle.optLong("time", 0L)
                     val age = System.currentTimeMillis() / 1000L - lastTime
-                    if (lastTime <= 0L || age > 180L || age < -30L) throw Exception("Candle feed is stale or timestamp invalid")
+                    if (lastTime <= 0L || age > (timeframeMillis() / 1000L + 180L) || age < -30L) throw Exception("Candle feed is stale or timestamp invalid")
 
                     val analysis = json.optJSONObject("analysis") ?: throw Exception("Analysis missing")
                     val signal = analysis.optString("signal", "WAIT").uppercase()
@@ -757,7 +757,7 @@ class ScannerService : Service() {
             else -> "MARKET UNKNOWN"
         }
         val pairLabel = if (pairOverride.isNotBlank()) pairOverride + " • " else ""
-        pairText?.text = "$modeLabel • $pairLabel CANDLE: $TIMEFRAME • BANGLADESH TIME UTC+6"
+        pairText?.text = "$modeLabel • $pairLabel CANDLE: ${selectedTimeframe()} • BANGLADESH TIME UTC+6"
         tradeDurationText?.text = "TRADE DURATION: 1 MIN"
 
         signalText?.text = "WAIT"
