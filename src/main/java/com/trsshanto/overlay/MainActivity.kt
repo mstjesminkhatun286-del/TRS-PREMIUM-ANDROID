@@ -22,13 +22,16 @@ import android.widget.ArrayAdapter
 class MainActivity : Activity() {
     private lateinit var backendInput: EditText
     private lateinit var timeframeSpinner: Spinner
-
     private val defaultBackend = "https://trs-premium-ai-bot.onrender.com"
     private val captureRequestCode = 7402
+    private val overlayRequestCode = 7403
+    private var startupCaptureRequested = false
+    private var startupServicesStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createDashboard()
+        beginAutomaticStartup()
     }
 
     private fun createDashboard() {
@@ -37,7 +40,6 @@ class MainActivity : Activity() {
             setPadding(24, 28, 24, 24)
             setBackgroundColor(Color.rgb(9, 15, 30))
         }
-
         val title = TextView(this).apply {
             text = "TRS SHANTO BOT"
             textSize = 25f
@@ -46,7 +48,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         root.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 65))
-
         val subtitle = TextView(this).apply {
             text = "PREMIUM REAL MARKET SCANNER"
             textSize = 12f
@@ -55,10 +56,8 @@ class MainActivity : Activity() {
         }
         root.addView(subtitle)
         root.addView(makeLabel("BACKEND SERVER URL"))
-
         backendInput = EditText(this).apply {
-            setText(getSharedPreferences("trs_settings", MODE_PRIVATE)
-                .getString("backend_url", defaultBackend))
+            setText(getSharedPreferences("trs_settings", MODE_PRIVATE).getString("backend_url", defaultBackend))
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setSingleLine(true)
@@ -66,23 +65,16 @@ class MainActivity : Activity() {
             setPadding(12, 12, 12, 12)
             setBackgroundColor(Color.rgb(28, 39, 60))
         }
-        root.addView(backendInput, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 55
-        ))
-
+        root.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 55))
         root.addView(makeLabel("CANDLE TIMEFRAME"))
         timeframeSpinner = Spinner(this)
         val timeframes = listOf("1m", "3m", "5m", "10m", "15m", "20m", "30m", "45m", "1h")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, timeframes)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         timeframeSpinner.adapter = adapter
-        val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE)
-            .getString("timeframe", "5m")
+        val savedTimeframe = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("timeframe", "5m")
         timeframeSpinner.setSelection(timeframes.indexOf(savedTimeframe).coerceAtLeast(0))
-        root.addView(timeframeSpinner, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 55
-        ))
-
+        root.addView(timeframeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 55))
         root.addView(makeButton("SAVE SETTINGS", Color.rgb(30, 105, 180)).apply {
             setOnClickListener {
                 val backend = backendInput.text.toString().trim()
@@ -97,29 +89,25 @@ class MainActivity : Activity() {
                 Toast.makeText(this@MainActivity, "Settings saved", Toast.LENGTH_SHORT).show()
             }
         })
-
-        root.addView(makeButton("1. CHECK OVERLAY PERMISSION", Color.rgb(35, 90, 125)).apply {
+        root.addView(makeButton("CHECK / GRANT OVERLAY PERMISSION", Color.rgb(35, 90, 125)).apply {
             setOnClickListener { checkOverlayPermission() }
         })
-        root.addView(makeButton("2. START FLOATING SCANNER", Color.rgb(0, 135, 85)).apply {
+        root.addView(makeButton("START FLOATING SCANNER", Color.rgb(0, 135, 85)).apply {
             setOnClickListener { startScanner() }
         })
-        root.addView(makeButton("3. START SCREEN CAPTURE", Color.rgb(120, 75, 170)).apply {
+        root.addView(makeButton("START SCREEN CAPTURE", Color.rgb(120, 75, 170)).apply {
             setOnClickListener { requestScreenCapture() }
         })
         root.addView(makeButton("STOP SCREEN CAPTURE", Color.rgb(150, 55, 55)).apply {
             setOnClickListener { stopScreenCapture() }
         })
-
         val info = TextView(this).apply {
-            text = "\nREAL MARKET ONLY\nNo OTC • No Auto Trading\nScreen frames remain on this device.\nCapture does not yet interpret chart signals."
+            text = "\nREAL MARKET ONLY\nNo OTC • No Auto Trading\nScreen capture is local only.\nVisual AI chart interpretation is not connected yet."
             textSize = 12f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
         }
-        root.addView(info, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(root)
     }
 
@@ -136,19 +124,35 @@ class MainActivity : Activity() {
         setTextColor(Color.WHITE)
         setBackgroundColor(color)
         isAllCaps = false
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 55
-        ).apply { setMargins(0, 12, 0, 4) }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 55).apply {
+            setMargins(0, 12, 0, 4)
+        }
+    }
+
+    private fun beginAutomaticStartup() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "প্রথমে Overlay permission দিন; তারপর Screen Capture অনুমতি চাইবে।", Toast.LENGTH_LONG).show()
+            checkOverlayPermission()
+            return
+        }
+        requestStartupCaptureOnce()
+    }
+
+    private fun requestStartupCaptureOnce() {
+        if (startupCaptureRequested || startupServicesStarted || isFinishing) return
+        startupCaptureRequested = true
+        requestScreenCapture()
     }
 
     private fun checkOverlayPermission() {
         if (Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Overlay Permission Already Granted", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Overlay Permission Already Granted", Toast.LENGTH_SHORT).show()
+            requestStartupCaptureOnce()
         } else {
-            startActivity(Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            ))
+            startActivityForResult(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+                overlayRequestCode
+            )
         }
     }
 
@@ -159,10 +163,13 @@ class MainActivity : Activity() {
             return
         }
         try {
+            val prefs = getSharedPreferences("trs_settings", MODE_PRIVATE)
+            val backend = backendInput.text.toString().trim().ifBlank { defaultBackend }
+            val timeframe = timeframeSpinner.selectedItem?.toString() ?: "5m"
+            prefs.edit().putString("backend_url", backend).putString("timeframe", timeframe).apply()
             val intent = Intent(this, ScannerService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
-            else startService(intent)
-            Toast.makeText(this, "Scanner service started", Toast.LENGTH_LONG).show()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            Toast.makeText(this, "Real-market scanner started", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(this, "Scanner error: ${e.message}", Toast.LENGTH_LONG).show()
         }
@@ -176,20 +183,28 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated by Android; retained for compatibility with the current project")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != captureRequestCode) return
-        if (resultCode != Activity.RESULT_OK || data == null) {
-            Toast.makeText(this, "Screen capture permission not granted", Toast.LENGTH_LONG).show()
+        if (requestCode == overlayRequestCode) {
+            if (Settings.canDrawOverlays(this)) requestStartupCaptureOnce()
+            else Toast.makeText(this, "Overlay permission না দিলে floating scanner চালু হবে না।", Toast.LENGTH_LONG).show()
             return
         }
-        val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
-            putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
-            putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+        if (requestCode != captureRequestCode) return
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            Toast.makeText(this, "Screen capture অনুমতি দেওয়া হয়নি; স্বয়ংক্রিয় chart capture চালু হয়নি।", Toast.LENGTH_LONG).show()
+            startupCaptureRequested = false
+            return
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
-            else startService(serviceIntent)
-            Toast.makeText(this, "Screen capture started", Toast.LENGTH_LONG).show()
+            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
+            startupServicesStarted = true
+            startScanner()
+            Toast.makeText(this, "Screen capture ও Real Market scanner চালু হয়েছে।", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
+            startupServicesStarted = false
             Toast.makeText(this, "Capture start error: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
@@ -200,9 +215,19 @@ class MainActivity : Activity() {
         }
         try {
             startService(stopIntent)
-            Toast.makeText(this, "Stop command sent", Toast.LENGTH_SHORT).show()
+            stopService(Intent(this, ScannerService::class.java))
+            startupServicesStarted = false
+            Toast.makeText(this, "Capture ও scanner বন্ধের নির্দেশ পাঠানো হয়েছে।", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             Toast.makeText(this, "Stop error: ${e.message}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            stopService(Intent(this, ScreenCaptureService::class.java).apply { action = ScreenCaptureService.ACTION_STOP })
+            stopService(Intent(this, ScannerService::class.java))
+        }
+        super.onDestroy()
     }
 }
