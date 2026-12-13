@@ -28,6 +28,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
     private lateinit var backendInput: EditText
     private lateinit var timeframeSpinner: Spinner
+    private lateinit var marketModeSpinner: Spinner
     private val defaultBackend = "https://trs-premium-ai-bot.onrender.com"
     private val captureRequestCode = 7402
     private val overlayRequestCode = 7403
@@ -90,6 +91,30 @@ class MainActivity : Activity() {
             background = inputBackground()
         }
         settings.addView(backendInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        settings.addView(makeLabel("MARKET MODE"))
+        marketModeSpinner = Spinner(this).apply {
+            background = inputBackground()
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val marketModes = listOf("REAL MARKET", "QUOTEX OTC")
+        val modeAdapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, marketModes) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                return (super.getView(position, convertView, parent) as TextView).apply {
+                    setTextColor(white); textSize = 14f
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                }
+            }
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                    setTextColor(white); setBackgroundColor(Color.rgb(24, 36, 65))
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                }
+            }
+        }
+        marketModeSpinner.adapter = modeAdapter
+        val savedMode = getSharedPreferences("trs_settings", MODE_PRIVATE).getString("market_mode", "REAL")
+        marketModeSpinner.setSelection(if (savedMode == "OTC") 1 else 0)
+        settings.addView(marketModeSpinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
         settings.addView(makeLabel("CANDLE TIMEFRAME"))
         timeframeSpinner = Spinner(this).apply {
             background = inputBackground()
@@ -126,6 +151,7 @@ class MainActivity : Activity() {
             getSharedPreferences("trs_settings", MODE_PRIVATE).edit()
                 .putString("backend_url", backend)
                 .putString("timeframe", timeframeSpinner.selectedItem.toString())
+                .putString("market_mode", if (marketModeSpinner.selectedItemPosition == 1) "OTC" else "REAL")
                 .apply()
             Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
         })
@@ -149,13 +175,13 @@ class MainActivity : Activity() {
 
         page.addView(sectionTitle("◉  MARKET STATUS"))
         val status = makeCard()
-        status.addView(makeStatusLine("REAL MARKET", "SCANNER MODE", Color.rgb(66, 235, 170)))
+        status.addView(makeStatusLine("REAL MARKET", "TWELVE DATA MODE", Color.rgb(66, 235, 170)))
         val divider = View(this).apply { setBackgroundColor(Color.rgb(55, 76, 110)) }
         status.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
             topMargin = dp(12); bottomMargin = dp(12)
         })
-        status.addView(makeStatusLine("OTC MARKET", "NOT AVAILABLE", Color.rgb(255, 187, 82)))
-        status.addView(makeText("Free OTC live-data source is not verified. No paid feed is enabled.", 11f, Color.LTGRAY, false, Gravity.START).apply {
+        status.addView(makeStatusLine("QUOTEX OTC", "PROVIDER CATALOGUE", Color.rgb(255, 187, 82)))
+        status.addView(makeText("OTC instruments load dynamically from OTCharts. Free access is limited to five Quotex instruments; larger lists require an eligible plan.", 11f, Color.LTGRAY, false, Gravity.START).apply {
             setPadding(0, dp(7), 0, 0)
         }, matchWrap())
         page.addView(status, cardParams())
@@ -370,10 +396,11 @@ class MainActivity : Activity() {
             val prefs = getSharedPreferences("trs_settings", MODE_PRIVATE)
             val backend = backendInput.text.toString().trim().ifBlank { defaultBackend }
             val timeframe = timeframeSpinner.selectedItem?.toString() ?: "1m"
-            prefs.edit().putString("backend_url", backend).putString("timeframe", timeframe).apply()
+            val marketMode = if (marketModeSpinner.selectedItemPosition == 1) "OTC" else "REAL"
+            prefs.edit().putString("backend_url", backend).putString("timeframe", timeframe).putString("market_mode", marketMode).apply()
             val intent = Intent(this, ScannerService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-            Toast.makeText(this, "Real-market scanner started", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, if (marketMode == "OTC") "Quotex OTC scanner started" else "Real-market scanner started", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(this, "Scanner error: ${e.message}", Toast.LENGTH_LONG).show()
         }
