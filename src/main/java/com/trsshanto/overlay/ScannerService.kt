@@ -159,7 +159,7 @@ class ScannerService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "TRS Floating Scanner",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_MIN
             )
 
             channel.description =
@@ -179,6 +179,7 @@ class ScannerService : Service() {
                 .setContentText("REAL MARKET Scanner চলছে")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
+                .setSilent(true)
                 .build()
         } else {
             @Suppress("DEPRECATION")
@@ -187,6 +188,7 @@ class ScannerService : Service() {
                 .setContentText("REAL MARKET Scanner চলছে")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
+                .setSilent(true)
                 .build()
         }
     }
@@ -445,6 +447,35 @@ class ScannerService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150) }
+        var miniDownX = 0f
+        var miniDownY = 0f
+        var miniStartX = 0
+        var miniStartY = 0
+        var miniDragged = false
+        mini.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    miniDownX = event.rawX; miniDownY = event.rawY
+                    miniStartX = miniParams.x; miniStartY = miniParams.y
+                    miniDragged = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (miniDownX - event.rawX).toInt()
+                    val dy = (event.rawY - miniDownY).toInt()
+                    if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) miniDragged = true
+                    miniParams.x = miniStartX + dx
+                    miniParams.y = miniStartY + dy
+                    try { windowManager.updateViewLayout(view, miniParams) } catch (_: Exception) { }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!miniDragged) showExpanded()
+                    true
+                }
+                else -> true
+            }
+        }
 
         return try {
             floatingParams = params
